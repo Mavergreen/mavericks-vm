@@ -1,0 +1,1 @@
+mavericks-vm boots and runs guests exactly as before; this release only builds its guest image with packer-plugin-macosx v0.20261105.15.

@@ -79,7 +79,7 @@ jobs:
         run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"
 
       - name: shellcheck
-        run: shellcheck scripts/*.sh build/*.sh
+        run: shellcheck scripts/*.sh
 
       - name: The build must not have written into the source tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"

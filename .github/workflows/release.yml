@@ -1,8 +1,8 @@
 name: release
 
 # spec: INGREDIENTS.md "Release model" -- auto-cut on main, shipyard's shape: every push to main
-#       builds, gates and publishes v1.0.<commit count>, then moves @v1 forward; a pull request
-#       builds and gates only
+#       that ships something builds, gates and publishes the counter's v1.0.N, then moves @v1
+#       forward; a pull request builds and gates only
 on:
   push:
     branches: [main]
@@ -27,16 +27,44 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  version-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.ver.outputs.full }}
       tag: ${{ steps.ver.outputs.tag }}
       publish: ${{ steps.ver.outputs.release }}
+      mode: ${{ steps.ver.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: ver
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          LOCAL_RELEASE: ${{ inputs.local_release }}
+        run: |
+          set -eu
+          mode="$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
+          tag="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product mavericks-vm --mode "$mode")"
+          rel=no
+          # spec: SKILL.md "Versioning" -- only a push to main or an explicit dispatch publishes, and a push that ships nothing does not
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            push:refs/heads/main|workflow_dispatch:refs/heads/main)
+              rel="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping --product mavericks-vm --sha "$GITHUB_SHA" --mode "$mode")" ;;
+          esac
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product mavericks-vm --version "$tag" --sha "$GITHUB_SHA" \
+            --mode "$mode" --publishing "$rel"
+          { echo "full=${tag#v}"; echo "tag=$tag"; echo "release=$rel"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v} tag=$tag publish=$rel mode=$mode"
+
+  build:
+    needs: version-check
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # build/version.sh counts commits; the notes generator refuses a shallow clone
+          fetch-depth: 0   # the notes generator refuses a shallow clone
 
       - name: Install mavericks-shipyard
         uses: Mavergreen/shipyard/.github/actions/install@v1
@@ -46,20 +74,6 @@ jobs:
 
       - name: Record the pre-build tree
         run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
-
-      - name: Version (v1.0.N) + publish decision
-        id: ver
-        env:
-          IS_MAIN_PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        run: |
-          set -eu
-          out="$(sh build/version.sh)"
-          full="$(printf '%s\n' "$out" | sed -n 's/^FULL=//p')"
-          tag="$(printf '%s\n' "$out" | sed -n 's/^TAG=//p')"
-          rel=no
-          if [ "$IS_MAIN_PUSH" = true ]; then rel=yes; fi
-          { echo "full=$full"; echo "tag=$tag"; echo "release=$rel"; } >> "$GITHUB_OUTPUT"
-          echo "version=$full tag=$tag release=$rel"
 
       - name: Run the repo's tests
         run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"
@@ -78,7 +92,7 @@ jobs:
           set -eu
           mkdir -p release
           sh "$SHIPYARD_SCRIPTS/release-notes.sh" \
-            --tag '${{ steps.ver.outputs.tag }}' --version '${{ steps.ver.outputs.full }}' \
+            --tag '${{ needs.version-check.outputs.tag }}' --version '${{ needs.version-check.outputs.version }}' \
             --product mavericks-vm --out release/RELEASE_NOTES.md
           ls -l release
 
@@ -90,8 +104,8 @@ jobs:
   # spec: tests/self_test_workflow.bats -- the real-guest self-test of this very commit: unit tests
   #       caught none of the defects it found, and @v1 reaches every consumer within minutes
   self-test:
-    needs: [build]
-    if: needs.build.outputs.publish == 'yes'
+    needs: [version-check, build]
+    if: needs.version-check.outputs.publish == 'yes'
     permissions:
       contents: read
       packages: write
@@ -99,18 +113,20 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [build, self-test]
-    if: needs.build.outputs.publish == 'yes'
+    needs: [version-check, build, self-test]
+    if: needs.version-check.outputs.publish == 'yes'
     permissions:
       contents: write
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
     with:
-      version: ${{ needs.build.outputs.tag }}
+      version: ${{ needs.version-check.outputs.tag }}
+      product: mavericks-vm
+      release-mode: ${{ needs.version-check.outputs.mode }}
       artifact: mavericks-vm
       assets: none
 
   major-tag:
-    needs: [build, publish]
+    needs: [version-check, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,7 +137,7 @@ jobs:
       - name: Move the major tag
         run: |
           set -eu
-          major='${{ needs.build.outputs.tag }}'; major="${major%%.*}"
+          major='${{ needs.version-check.outputs.tag }}'; major="${major%%.*}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # platform: an unconditional force-push let two overlapping releases move shipyard's v1
@@ -132,6 +148,6 @@ jobs:
             echo "$major is already at or ahead of $(git rev-parse --short HEAD); leaving it alone"
             exit 0
           fi
-          git tag -f -a "$major" -m "$major -> ${{ needs.build.outputs.tag }}"
+          git tag -f -a "$major" -m "$major -> ${{ needs.version-check.outputs.tag }}"
           git push -f origin "$major"
           echo "moved $major -> $(git rev-parse --short HEAD)"

@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, OpenSSH) -- this Action runs nowhere else
 #   usage: run.sh <script-file>
 #          env in:  GITHUB_WORKSPACE, MVM_ENVS, and each variable MVM_ENVS names

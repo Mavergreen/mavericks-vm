@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in packer: records argv in $STUB_LOG; `build` writes a fake Vagrant box where the
 # Mavericks template would (its disk a copy of $STUB_PACKER_DISK, when that is set), or fails when
 # STUB_PACKER_FAIL is set, leaving what a failed build with -on-error=abort leaves: its debug log,

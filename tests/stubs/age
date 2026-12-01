@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in for age: "encrypts" by prepending a header naming the recipient, and
 # "decrypts" only with the identity whose recipient that is. Records argv in $STUB_LOG.
 printf 'age %s\n' "$*" >> "$STUB_LOG"

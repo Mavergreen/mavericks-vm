@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in: the guest-side systemctl, logged and never run on this machine.
 printf "%s %s\n" "systemctl" "$*" >> "${STUB_LOG:-/dev/null}"
 exit 0

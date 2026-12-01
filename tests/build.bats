@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # A miss builds the guest with the pinned plugin release's own Mavericks template.
 
@@ -29,7 +30,7 @@ build_layer() { bash "$REPO/scripts/build.sh" mavericks-aquatransport "$@"; }
 @test "the template download is bounded in time" {
     run build "$BATS_TEST_TMPDIR/out"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
-    grep -q '^curl-args -fsSL --retry 3 --connect-timeout 20 --max-time 120 .*_mavericks_template.zip$' "$STUB_LOG" \
+    grep -q '^curl-args -fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 .*_mavericks_template.zip$' "$STUB_LOG" \
         || { cat "$STUB_LOG"; false; }
 }
 

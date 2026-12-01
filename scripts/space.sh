@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU df) -- this Action runs nowhere else
 #   usage: space.sh hit|miss|layer|prepare
 #          env in:  MVM_DATA_DIR; MVM_SPACE_AVAILABLE_KIB (tests only: instead of df)

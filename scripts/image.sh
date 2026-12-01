@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU tar, zstd) -- this Action runs nowhere else
 #   usage: image.sh pull <key> <dir>    0: the guest is in <dir>; 3: no guest under <key>
 #          image.sh push <key> <dir>    0: pushed; 4: not pushed, a guest (maybe another run's) is

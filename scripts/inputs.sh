@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU coreutils) -- this Action runs nowhere else
 #   usage: inputs.sh
 #          env in:  MVM_IN_* (action.yml passes every input; MVM_IN_HAS_IMAGE_KEY is whether

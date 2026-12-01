@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 printf 'qemu-img %s\n' "$*" >> "$STUB_LOG"
 . "$(dirname "$0")/_confine.sh"
 # the commands that write an image with a relative backing file also say where they ran

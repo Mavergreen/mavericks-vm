@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, passwordless sudo, qemu-nbd, the hfsplus module) -- this Action runs nowhere else
 #   usage: guest-logs.sh <template-dir> <work-dir> <dest>
 #          guest-logs.sh copy <volume-root> <dest>

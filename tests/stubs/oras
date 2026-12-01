@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in registry: $STUB_REGISTRY/<tag>/blob. Records argv in $STUB_LOG.
 printf 'oras %s\n' "$*" >> "$STUB_LOG"
 . "$(dirname "$0")/_confine.sh"

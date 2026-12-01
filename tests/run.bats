@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # Running in the guest, vmactions-style: the workspace at the same path, envs passed,
 # prepare then run with sh -e, the run's status, and the workspace copied back.

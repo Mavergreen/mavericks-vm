@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The prepared guest: shut down cleanly, then the overlay written as a delta over the
 # layer's disk, beside the layer's firmware.

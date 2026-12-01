@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The runner's data and cache directories: made before anything writes there, and
 # owned by the runner's user, even where the parent (/mnt on GitHub's images) is root's.

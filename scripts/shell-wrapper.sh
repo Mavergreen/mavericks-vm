@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash) -- this Action runs nowhere else
 #   usage: shell-wrapper.sh --install      put <custom-shell-name> on the job's PATH
 #          shell-wrapper.sh <script-file>  what "shell: <name> {0}" runs: sync in, run, sync out

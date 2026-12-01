@@ -1,2 +1,3 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 printf "rsync %s\n" "$*" >> "$STUB_LOG"

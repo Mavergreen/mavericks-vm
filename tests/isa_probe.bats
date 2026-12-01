@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # tests/isa-probe.py runs one AVX, AVX2, FMA, BMI1 or BMI2 instruction, so a
 # guest proves what its CPU lets it run (the self-test's cpu-isa rows). Here,

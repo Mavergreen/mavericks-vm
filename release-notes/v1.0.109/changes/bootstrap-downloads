@@ -1,0 +1,1 @@
+mavericks-vm recovers from temporary download failures, including HTTP 618 expired redirects, while continuing to verify downloaded tools and guest image definitions.

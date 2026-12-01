@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU coreutils, QEMU from apt) -- this Action runs nowhere else
 #   usage: layer.sh <base-dir> <layer-dir>
 #          env in:  MVM_DATA_DIR, MVM_CACHE_DIR (for build.sh)

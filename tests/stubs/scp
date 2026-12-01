@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 printf "scp %s\n" "$*" >> "$STUB_LOG"
 # STUB_SCP_COPY: copy for real, the guest's "mavericks:/path" being $STUB_GUEST_ROOT/path (the
 # guest being this machine when that is empty), and into existing files in place, as scp does: it

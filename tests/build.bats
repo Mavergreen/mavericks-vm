@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # A miss builds the guest with the pinned plugin release's own Mavericks template.
 
@@ -29,8 +30,36 @@ build_layer() { bash "$REPO/scripts/build.sh" mavericks-aquatransport "$@"; }
 @test "the template download is bounded in time" {
     run build "$BATS_TEST_TMPDIR/out"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
-    grep -q '^curl-args -fsSL --retry 3 --connect-timeout 20 --max-time 120 .*_mavericks_template.zip$' "$STUB_LOG" \
+    grep -q '^curl-args -fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 .*_mavericks_template.zip$' "$STUB_LOG" \
         || { cat "$STUB_LOG"; false; }
+}
+
+# spec: owner ruling R70, 2026-11-02 -- the reader comes out of this zip and runs on a host that holds the image key,
+#       so the zip is held to the SHA256SUMS the same release publishes, and fails closed
+@test "the template zip is checked against the same release's SHA256SUMS" {
+    run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    grep -qxF "curl https://github.com/Mavergreen/packer-plugin-macosx/releases/download/$PIN/packer-plugin-macosx_${PIN}_SHA256SUMS" "$STUB_LOG"
+}
+
+@test "a template zip that is not the sum the release lists is refused before packer runs" {
+    STUB_SUMS=bad run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"build.sh: packer-plugin-macosx_${PIN}_mavericks_template.zip does not match the release's SHA256SUMS"* ]] || { echo "$output"; false; }
+    run grep -q '^packer' "$STUB_LOG"
+    [ "$status" -ne 0 ]
+}
+
+@test "a template zip the release's SHA256SUMS does not list is refused" {
+    STUB_SUMS=unlisted run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"build.sh: packer-plugin-macosx_${PIN}_mavericks_template.zip is not in the release's SHA256SUMS"* ]] || { echo "$output"; false; }
+}
+
+@test "SHA256SUMS that cannot be downloaded fail the build, saying which download" {
+    STUB_SUMS=fail run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"build.sh: downloading packer-plugin-macosx_${PIN}_SHA256SUMS failed"* ]] || { echo "$output"; false; }
 }
 
 @test "a failed template download exits 1 saying which download failed" {
@@ -158,4 +187,90 @@ build_layer() { bash "$REPO/scripts/build.sh" mavericks-aquatransport "$@"; }
     [ "$status" -ne 0 ]
     [[ "$output" == *"API rate limit exceeded"* ]] || false
     [[ "$output" != *"::error"* ]] || false
+}
+
+# spec: tests/guest_logs.bats -- Actions run 41250564922 failed a base build at "Error uploading
+#       script: Process exited with status 1" with nothing to say why: packer printed no times,
+#       its debug log (scp's stderr) was not written, and packer deleted the disk and the serial
+#       console went with the job. A failed build now keeps them, under MVM_LOG_DIR/<template>.
+@test "packer builds with a debug log and -on-error=abort, so a failure's timeline and disk survive it" {
+    run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    grep -q '^packer build -on-error=abort ' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    grep -qxF "packer-debug PACKER_LOG=1 PACKER_LOG_PATH=$MVM_DATA_DIR/build/packer-debug.log" "$STUB_LOG" \
+        || { cat "$STUB_LOG"; false; }
+}
+
+@test "a failed build keeps packer's output and debug log and the serial console, under the log dir" {
+    export MVM_LOG_DIR="$BATS_TEST_TMPDIR/logs"
+    STUB_PACKER_FAIL=1 run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    grep -q 'the host check refused' "$MVM_LOG_DIR/mavericks/packer-build.log"
+    grep -q 'Started Qemu' "$MVM_LOG_DIR/mavericks/packer-debug.log"
+    grep -q 'serial from the stub' "$MVM_LOG_DIR/mavericks/serial-output-mavericks-install.log"
+    [ -f "$MVM_LOG_DIR/mavericks/summary.txt" ]
+    [[ "$output" == *"kept in $MVM_LOG_DIR/mavericks"* ]] || { echo "$output"; false; }
+    run find "$MVM_LOG_DIR" -name '*.qcow2' -o -name '*.img' -o -name '*.box'
+    [ -z "$output" ] || { echo "kept: $output"; false; }
+}
+
+@test "the layer's failed build keeps its logs under its own name" {
+    export MVM_LOG_DIR="$BATS_TEST_TMPDIR/logs"
+    mkdir -p "$BATS_TEST_TMPDIR/base"
+    STUB_PACKER_FAIL=1 run build_layer "$BATS_TEST_TMPDIR/out" "$BATS_TEST_TMPDIR/base"
+    [ "$status" -eq 1 ]
+    grep -q 'the host check refused' "$MVM_LOG_DIR/mavericks-aquatransport/packer-build.log"
+}
+
+@test "a good build keeps no logs, and a failed one with no log dir fails as before" {
+    export MVM_LOG_DIR="$BATS_TEST_TMPDIR/logs"
+    run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ ! -e "$MVM_LOG_DIR" ]
+    unset MVM_LOG_DIR
+    STUB_PACKER_FAIL=1 run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"the host check refused"* ]] || false
+}
+
+# spec: what packer writes reaches a job artifact, so the image key and the job's token never
+#       enter its environment
+@test "packer build never sees the image key or the job's token" {
+    MVM_IMAGE_KEY=AGE-SECRET-KEY-1BUILDTEST MVM_TOKEN=ghp_buildtoken run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    grep -qxF 'packer-secrets build none' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+}
+
+# spec: Actions run 41501371727 (PR #15) -- the layer build hung for 5 h 18 m, past every timeout packer
+#       has of its own, with QEMU alive, until the job's 6 h limit cancelled the step and kept nothing.
+#       A build has a wall-clock bound below the job's; at it, the build is read while it still runs
+#       (guest-logs.sh: packer's logs, QMP, the live guest), then stopped, and fails.
+@test "a build that outlives its bound is read while it runs, then stopped, and fails saying so" {
+    export MVM_LOG_DIR="$BATS_TEST_TMPDIR/logs"
+    STUB_PACKER_HANG="$BATS_TEST_TMPDIR/packer.pid" MVM_BUILD_TIMEOUT=2 run timeout 60 bash "$REPO/scripts/build.sh" mavericks "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 1 ] || { echo "status $status: $output"; false; }
+    [[ "$output" == *"build.sh: building the guest (mavericks) with packer-plugin-macosx $PIN outlived its bound of 2 s; read it, then stopped it"* ]] \
+        || { echo "$output"; false; }
+    grep -q 'Uploading the stub' "$MVM_LOG_DIR/mavericks/packer-build.log"
+    grep -q 'Started Qemu' "$MVM_LOG_DIR/mavericks/packer-debug.log"
+    [ -f "$MVM_LOG_DIR/mavericks/summary.txt" ]
+    run kill -0 "$(cat "$BATS_TEST_TMPDIR/packer.pid")"
+    [ "$status" -ne 0 ] || { echo "packer still runs"; false; }
+}
+
+@test "a bound that is not a whole number of seconds is refused before anything runs" {
+    MVM_BUILD_TIMEOUT=2h run build "$BATS_TEST_TMPDIR/out"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"MVM_BUILD_TIMEOUT"* ]] || { echo "$output"; false; }
+    [ ! -s "$STUB_LOG" ] || { cat "$STUB_LOG"; false; }
+}
+
+# spec: the base and the layer are built in one job, under GitHub's 6 h job limit, with time to spare for
+#       the boot and the run: 3 h and 2.5 h, each above its template's own timeouts summed
+@test "the default bounds, 3 h for the base and 2.5 h for the layer, fit together in a 6 h job" {
+    run grep -A1 -E '^  mavericks\)$' "$REPO/scripts/build.sh"
+    [[ "$output" == *"bound=10800"* ]] || { echo "$output"; false; }
+    run grep -A1 -E '^  mavericks-aquatransport\)$' "$REPO/scripts/build.sh"
+    [[ "$output" == *"bound=9000"* ]] || { echo "$output"; false; }
+    (( 10800 + 9000 <= 6 * 3600 - 30 * 60 ))
 }

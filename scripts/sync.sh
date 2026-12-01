@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, rsync, OpenSSH, GNU tar) -- this Action runs nowhere else
 #   usage: sync.sh in|out
 #          env in:  GITHUB_WORKSPACE, MVM_SYNC (rsync|scp|tar|no), MVM_COPYBACK (for out)

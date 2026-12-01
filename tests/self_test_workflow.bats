@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The self-test's shape: one job makes sure the shared guest exists, and only then do the
 # matrix's jobs run, so they test the cache hit every consumer gets, and never race to build.
@@ -253,4 +254,100 @@ JSON
     run jq -r -f "$BATS_TEST_TMPDIR/filter.jq" "$BATS_TEST_TMPDIR/in.json"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     [ "$(echo "$output" | paste -sd' ')" = "3 4 5 6" ] || { echo "deleted: $output"; false; }
+}
+
+# spec: tests/guest_logs.bats -- a failed guest build keeps its logs (Actions run 41250564922 kept
+#       none); the Action names them in logs-dir, and every self-test job that uses it uploads that
+#       dir, and only that dir, as an artifact when the job fails, under a name no other job's takes.
+#       A cancelled job's processes are killed (Actions run 41501371727, at the 6 h limit), so the Action
+#       keeps nothing: packer's two logs and the serial console are taken from the data disk, and only they.
+@test "every self-test job uploads the Action's kept logs when it fails, packer's logs when it is cancelled, and nothing else" {
+    REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+    run python3 - "$REPO/.github/workflows/self-test.yml" "$REPO/action.yml" <<'PY'
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+action = yaml.safe_load(open(sys.argv[2]))
+bad = []
+out = action.get("outputs", {}).get("logs-dir", {})
+if out.get("value") != "${{ steps.main.outputs.logs-dir }}":
+    bad.append("action.yml: no logs-dir output from the main step")
+names = []
+for name, job in jobs.items():
+    steps = job.get("steps", [])
+    for i, s in enumerate(steps):
+        if s.get("uses") != "./":
+            continue
+        sid = s.get("id")
+        ups = [t for t in steps[i + 1:] if str(t.get("uses", "")).startswith("actions/upload-artifact@")]
+        fails = [t for t in ups if not str(t.get("if", "")).startswith("cancelled()")]
+        cancels = [t for t in ups if str(t.get("if", "")).startswith("cancelled()")]
+        if not sid or len(fails) != 1 or len(cancels) != 1:
+            bad.append(name + ": not one upload on failure and one on cancellation after the Action, or the Action has no id")
+            continue
+        c = cancels[0]
+        if str(c.get("if", "")).strip() != "cancelled() && env.MVM_DATA_DIR != ''":
+            bad.append(name + ": cancelled upload if is " + repr(c.get("if")))
+        cw = c.get("with", {})
+        want_paths = ["${{ env.MVM_DATA_DIR }}/build/packer-build.log", "${{ env.MVM_DATA_DIR }}/build/packer-debug.log",
+                      "${{ env.MVM_DATA_DIR }}/build/templates/*/output-*-install.log"]
+        if [l.strip() for l in str(cw.get("path", "")).splitlines() if l.strip()] != want_paths:
+            bad.append(name + ": cancelled upload path is " + repr(cw.get("path")))
+        if "github.run_attempt" not in str(cw.get("name", "")):
+            bad.append(name + ": cancelled artifact name lacks the attempt")
+        names.append(str(cw.get("name", "")))
+        u = fails[0]
+        want_if = "failure() && steps.%s.outputs.logs-dir != ''" % sid
+        if str(u.get("if", "")).strip() != want_if:
+            bad.append(name + ": upload if is " + repr(u.get("if")))
+        w = u.get("with", {})
+        if w.get("path") != "${{ steps.%s.outputs.logs-dir }}" % sid:
+            bad.append(name + ": upload path is " + repr(w.get("path")))
+        if "github.run_attempt" not in str(w.get("name", "")):
+            bad.append(name + ": artifact name lacks the attempt")
+        names.append(str(w.get("name", "")))
+if len(set(names)) != len(names):
+    bad.append("two jobs share an artifact name")
+if "matrix" in str(jobs.get("guest", {})) and not any("strategy.job-index" in n for n in names):
+    bad.append("the matrix job's artifact name does not tell its jobs apart")
+print(bad)
+sys.exit(1 if bad else 0)
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+}
+
+# spec: tests/aqua.bats -- aqua-session is proven on a real guest: without the helper a command is
+#       outside any login (Background), through it the session is Aqua, and an app opened there
+#       starts; one row asks for the session, so the others prove the default has none
+@test "the self-test proves aqua-session on one row: Background over ssh, Aqua through the helper, an app starts" {
+    REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+    run python3 - "$REPO/.github/workflows/self-test.yml" <<'PY'
+import sys, yaml
+guest = yaml.safe_load(open(sys.argv[1]))["jobs"]["guest"]
+rows = guest["strategy"]["matrix"]["include"]
+bad = []
+# the row is picked by a value it already has: a new matrix key would rename a required job
+asking = [r for r in rows if r.get("cpu-isa") == "none"]
+if len(asking) != 1:
+    bad.append("want exactly one row with cpu-isa: none, got %d" % len(asking))
+if any("aqua-session" in r for r in rows):
+    bad.append("a row has an aqua-session key, which renames its required job")
+use = [s for s in guest["steps"] if s.get("uses") == "./"][0]["with"]
+if use.get("aqua-session") != "${{ matrix.cpu-isa == 'none' && 'true' || 'false' }}":
+    bad.append("the Action's aqua-session is not the row's: %r" % use.get("aqua-session"))
+steps = [s for s in guest["steps"] if s.get("name") == "The desktop session"]
+if not steps:
+    bad.append("no 'The desktop session' step")
+else:
+    s = steps[0]
+    if s.get("if") != "matrix.cpu-isa == 'none'" or s.get("shell") != "mavericks {0}":
+        bad.append("the desktop session step must run in the guest, on the asking row only")
+    for want in ('test "$(launchctl managername)" = Background',
+                 'test "$(/usr/local/bin/guest-macosx-aqua launchctl managername)" = Aqua',
+                 "/usr/local/bin/guest-macosx-aqua open -a TextEdit", "TextEdit did not start"):
+        if want not in s.get("run", ""):
+            bad.append("the desktop session step lacks %r" % want)
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
 }

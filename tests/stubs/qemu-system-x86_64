@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in QEMU: records its argv (one per line) in $STUB_QEMU_ARGV and "daemonizes".
 . "$(dirname "$0")/_confine.sh"
 pid=""; prev=""

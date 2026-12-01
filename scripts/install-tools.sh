@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (Ubuntu's apt, bash) -- this Action runs nowhere else
 #   usage: install-tools.sh | install-tools.sh --packages (prints the apt packages, one a line, for
 #          the cache key of their .debs)
@@ -183,7 +184,10 @@ if [ -z "${MVM_SKIP_APT:-}" ]; then
 fi
 
 fetch() {  # $1 = url, $2 = sha256, $3 = file
-  step "download of $3" curl -fsSL --connect-timeout 20 --max-time 300 --retry 3 -o "$dir/$3" "$1"
+  # spec: tests/safety.bats -- step's overall timeout also bounds the family helper's retries.
+  # shellcheck disable=SC2016 # Expanded by the child bash, inside step's timeout.
+  step "download of $3" bash -c '. "$1"; shipyard_curl "$2" "$3"' _ \
+    "$(dirname "$0")/vendor/mavericks_fetch.sh" "$1" "$dir/$3"
   got="$(sha256sum "$dir/$3" | cut -d' ' -f1)"
   [ "$got" = "$2" ] || { echo "::error title=mavericks-vm::$3 has sha256 $got, not the pinned $2"; exit 1; }
 }

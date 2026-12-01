@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, passwordless sudo) -- this Action runs nowhere else
 #   usage: dirs.sh
 #          env in:  MVM_DATA_DIR, MVM_CACHE_DIR (scripts/inputs.sh)

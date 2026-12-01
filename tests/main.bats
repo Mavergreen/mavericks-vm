@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The orchestration: which of pull, build, push, boot, prepare and run happen, in
 # what order, on each path. The steps themselves are tested on their own; here they

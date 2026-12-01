@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # Debug output, cleanup and secrecy: the key never in a log, the decrypted guest gone
 # from disk when the step ends, the guest's logs on failure, and pinned tools only.

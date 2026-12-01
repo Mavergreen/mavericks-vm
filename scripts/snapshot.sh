@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, QEMU from apt, OpenSSH) -- this Action runs nowhere else
 #   usage: snapshot.sh <box-dir> <out-dir>
 #          env in:  MVM_DATA_DIR (holds overlay.qcow2 and qemu.pid); MVM_SHUTDOWN_TIMEOUT (default 180)

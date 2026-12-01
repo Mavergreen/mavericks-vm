@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The input contract: vmactions freebsd-vm v1.5.9's inputs, by name, meaning
 # and default (docs/superpowers/specs/2026-10-06-mavericks-vm-design.md in

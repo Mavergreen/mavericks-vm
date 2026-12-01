@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # Booting the cached guest the way the box's own Vagrantfile does, from a
 # throwaway overlay, and refusing a runner without room before starting.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The cached guest in the registry: encrypted on push, decrypted on pull, by
 # key; the key (an age identity) and the token never on a command line.

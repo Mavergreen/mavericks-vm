@@ -1,6 +1,6 @@
 `mavericks_fetch.sh` is copied verbatim from Mavergreen/shipyard v1.0.997,
-`scripts/mavericks_fetch.sh` (QUEUE #195), for the VM bootstrap downloaders
-(QUEUE #197). Bootstrap cannot assume Shipyard has been installed by a consumer.
+`scripts/mavericks_fetch.sh`, for transient download retries in the VM bootstrap
+downloaders. Bootstrap cannot assume Shipyard has been installed by a consumer.
 
 Source: https://github.com/Mavergreen/shipyard/blob/v1.0.997/scripts/mavericks_fetch.sh
 

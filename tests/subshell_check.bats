@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The guest's /bin/sh is Apple's bash 3.2.53. Under sh -e it does not stop when a ( … )
 # subshell, a [[ ]] or a (( )) fails and nothing checks its status (MEASURED 2026-11-24 on a

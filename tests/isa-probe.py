@@ -1,3 +1,4 @@
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # isa-probe.py <name>: run one instruction, so a guest proves what its CPU
 # lets it run. Exit 0 when it ran; killed by SIGILL (sh says 132) when the
 # CPU, or the OS, does not provide it; exit 2 for a name it does not know.

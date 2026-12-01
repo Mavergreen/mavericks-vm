@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # A failed guest build keeps what a person needs to see what the guest did: packer's output and
 # its timestamped debug log, the guest's serial console, and the guest's own logs, read offline

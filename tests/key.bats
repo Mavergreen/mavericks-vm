@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The cache key: what the cached guest is made of, known without building it
 # (the spec's "The cache: key, encryption, storage").

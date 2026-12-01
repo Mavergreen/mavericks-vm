@@ -1,3 +1,4 @@
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # spec: tests/stubs_safety.bats -- sourced by every stub that writes a file it is told to. The
 #       stubs run on this machine: a draft's fake dpkg-deb, told by a mutated script to unpack onto
 #       /, wrote into its /boot and /lib/modules (packer-plugin-macosx's kskew review, 2026-10-19). A path

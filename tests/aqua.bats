@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # aqua-session: the guest logged in to a desktop, for products whose tests need an Aqua session
 # (Recaulk's NSWorkspace and context-actors tests). On 10.9 loginwindow logs in by itself only at

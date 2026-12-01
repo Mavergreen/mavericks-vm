@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The Aqua Transport layer: the plugin's mavericks-aquatransport box, built over the base box and
 # cached as a thin qcow2 delta over the base's disk.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The self-test's shape: one job makes sure the shared guest exists, and only then do the
 # matrix's jobs run, so they test the cache hit every consumer gets, and never race to build.

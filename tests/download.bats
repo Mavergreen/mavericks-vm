@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # Exercise both bootstrap entry points: curl is external, everything after it is real.
 setup() {
     REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -43,7 +44,7 @@ CURL
     run bash "$REPO/scripts/key.sh" --base
     [ "$status" -ne 0 ]
     [ "$(cat "$DOWNLOAD_STATE")" = 5 ]
-    [[ "$output" != *"partial-failed-body"* ]]
+    [[ "$output" != *"partial-failed-body"* ]] || false
 }
 
 @test "recipe never retries a permanent 404 or invalid recipe" {
@@ -61,7 +62,7 @@ CURL
     run bash "$REPO/scripts/install-tools.sh"
     [ "$status" -ne 0 ]
     [ "$(cat "$DOWNLOAD_STATE")" = 2 ]
-    [[ "$output" == *"not the pinned"* ]]
+    [[ "$output" == *"not the pinned"* ]] || false
     [ ! -e "$MVM_TOOLS_DIR/bin/age" ]
 }
 
@@ -79,7 +80,7 @@ CURL
     run bash "$REPO/scripts/build.sh" mavericks "$BATS_TEST_TMPDIR/box"
     [ "$status" -ne 0 ]
     [ "$(cat "$DOWNLOAD_STATE")" = 3 ]
-    [[ "$output" == *"not in the release's SHA256SUMS"* ]]
+    [[ "$output" == *"not in the release's SHA256SUMS"* ]] || false
 }
 
 @test "tools never retry a permanent 404 or extract its body" {

@@ -1,4 +1,5 @@
 #!/bin/sh
+# platform: macOS-only -- runs launchctl inside the Mavericks guest.
 # platform: Mac OS X 10.9's /bin/sh, as root in the guest (aqua.sh copies it in and runs "sudo sh <it> <user>")
 #   usage: guest-aqua.sh <user>
 #          env in:  GUEST_AQUA_ROOT (tests only: a directory standing for /)

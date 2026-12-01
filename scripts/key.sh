@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU coreutils) -- this Action runs nowhere else
 #   usage: key.sh --base | --layer | --prepared | --recipe (the plugin's base recipe, which the keys
 #          are made from; fetched once and handed back in MVM_BASE_RECIPE it is not fetched again)
@@ -8,7 +9,7 @@
 #          out:     the cache key, 64 hex digits
 set -euo pipefail
 
-# Bootstrap runs before a consumer necessarily installs Shipyard.
+# platform: bootstrap runs before a consumer necessarily installs Shipyard.
 # shellcheck source=/dev/null # Verbatim upstream helper; see vendor/README.md.
 . "$(dirname "$0")/vendor/mavericks_fetch.sh"
 

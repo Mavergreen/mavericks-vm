@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, GNU tar, curl, unzip) -- this Action runs nowhere else
 #   usage: build.sh <template> <dir> [<base-dir>]
 #          <template> is mavericks, or mavericks-aquatransport (which needs <base-dir>: an unpacked

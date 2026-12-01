@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, OpenSSH) -- this Action runs nowhere else
 #   usage: aqua.sh
 #          env in:  MVM_SSH_TIMEOUT, MVM_SSH_INTERVAL (as boot.sh's: 600, 5), MVM_AQUA_TIMEOUT

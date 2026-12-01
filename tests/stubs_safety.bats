@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 #
 # The stand-in guest is THIS machine. On 2026-10-06 a pass-through stub sudo let
 # snapshot.sh's `sudo shutdown -h now` power off the developer's host, twice. These

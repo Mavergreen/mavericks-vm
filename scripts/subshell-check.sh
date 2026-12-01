@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash) -- this Action runs nowhere else
 #   usage: subshell-check.sh <name>
 #          in:   a step's prepare or run text on stdin; <name> names it in the messages

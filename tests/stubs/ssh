@@ -1,4 +1,5 @@
 #!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # A stand-in ssh. Records argv in $STUB_LOG. With STUB_SSH_UP set it "reaches the guest":
 # the guest is this machine, so a remote command runs here, under bash, with this stdin --
 # which is how the tests see a script's cd, env and exit status.

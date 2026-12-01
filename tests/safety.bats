@@ -334,7 +334,7 @@ PY
         [[ "$line" == *"-o DPkg::Lock::Timeout="* && "$line" == *"-o Acquire::http::Timeout="* ]] \
             || { echo "unbounded: $line"; false; }
     done < <(grep '^sudo stdbuf -oL -eL apt-get' "$FAKE_LOG")
-    grep -q '^curl-args .*--connect-timeout [0-9]* .*--max-time [0-9]*' "$STUB_LOG"
+    grep -q '^curl-args .*--connect-timeout [0-9]* .*--speed-limit [0-9]* .*--speed-time [0-9]*' "$STUB_LOG"
 }
 
 # spec: on 2026-10-26 one runner in six got the archive's .debs at ~70 kB/s while the others got

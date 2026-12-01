@@ -8,6 +8,10 @@
 #          out:     the cache key, 64 hex digits
 set -euo pipefail
 
+# Bootstrap runs before a consumer necessarily installs Shipyard.
+# shellcheck source=/dev/null # Verbatim upstream helper; see vendor/README.md.
+. "$(dirname "$0")/vendor/mavericks_fetch.sh"
+
 mode="${1:-}"
 case "$mode" in
   --base|--layer|--prepared|--recipe) ;;
@@ -41,7 +45,7 @@ plugin_recipe() {
   fi
   asset="packer-plugin-macosx_${pin}_mavericks_base_recipe.txt"
   url="https://github.com/Mavergreen/packer-plugin-macosx/releases/download/$pin/$asset"
-  plugin_recipe="$(curl -fsSL --retry 3 --max-time 60 "$url")" || plugin_recipe=""
+  plugin_recipe="$(shipyard_curl "$url" -)" || plugin_recipe=""
   [[ "$plugin_recipe" =~ ^[0-9a-f]{64}$ ]] || {
     echo "key.sh: no base recipe (one line of 64 hex digits) in $asset of packer-plugin-macosx release $pin ($url)" >&2
     exit 1

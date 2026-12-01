@@ -13,6 +13,10 @@ here. The guest it boots is built by `Mavergreen/packer-plugin-macosx`, which is
 | `age`, `oras`, `zstd`, QEMU, `packer` | installed on the runner at run time | **untrackable** for QEMU and `zstd` (the runner's apt: Ubuntu chooses the version); `age`, `oras` and `packer` are pinned where Task 6/7 install them | a pinned tool's bump is a repackage; none of them changes the cached guest |
 | shipyard's scripts and workflows | `Mavergreen/shipyard@v1` | ✅ github-actions manager tracks the tag | `@v1` is a moving tag: content changes without the pin changing, so nothing auto-repackages |
 
+The bootstrap downloaders vendor `scripts/vendor/mavericks_fetch.sh` verbatim from
+Shipyard v1.0.997, so the family transient-download policy is available before a
+consumer installs Shipyard. See `scripts/vendor/README.md` for its source and update rule.
+
 Not ingredients: the workflows and the tests are this repo's own recipe.
 
 ## Versioning

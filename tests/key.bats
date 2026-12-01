@@ -11,7 +11,7 @@ setup() {
     printf 'updates = "security"\nsmbios = "iMac14,2"\nuser = "vagrant"\n' > "$ROOT/box.pkrvars.hcl"
     printf '1\n' > "$ROOT/scripts/guest-recipe"
     printf '1\n' > "$ROOT/scripts/layer-recipe"
-    export MVM_ROOT="$ROOT"
+    export MVM_ROOT="$ROOT" TMPDIR="$BATS_TEST_TMPDIR" SHIPYARD_FETCH_BACKOFF=0
     export PATH="$REPO/tests/stubs:$PATH" STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
     : > "$STUB_LOG"
     export STUB_BASE_RECIPE="$(printf 'a%.0s' {1..64})"
@@ -58,7 +58,7 @@ key() { bash "$REPO/scripts/key.sh" "$@"; }
 @test "the base recipe is fetched from the pinned release's asset, with a bounded curl" {
     key --base
     grep -qxF 'curl https://github.com/Mavergreen/packer-plugin-macosx/releases/download/v0.20261005.2/packer-plugin-macosx_v0.20261005.2_mavericks_base_recipe.txt' "$STUB_LOG"
-    grep -q 'curl-args -fsSL --retry 3 --max-time 60 ' "$STUB_LOG"
+    grep -q 'curl-args -fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 ' "$STUB_LOG"
 }
 
 @test "the layer key moves when the plugin version moves" {

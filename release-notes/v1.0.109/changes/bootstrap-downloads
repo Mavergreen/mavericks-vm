@@ -1,0 +1,1 @@
+mavericks-vm recovers from transient bootstrap download failures, including HTTP 618 expired redirects, using Shipyard's shared retry policy while retaining pinned tool checksums and base-recipe identity checks.

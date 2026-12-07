@@ -23,6 +23,10 @@ Not ingredients: the workflows and the tests are this repo's own recipe.
 
 - counter
 
+## Trust
+
+- trust: none: its fetches are the host curl, and it decides no trust
+
 ## Declared state
 
 - upstream: UPSTREAM_VERSION

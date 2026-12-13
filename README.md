@@ -139,19 +139,10 @@ fit in GitHub's 6-hour job limit, and a job that limit cancels keeps nothing, si
 are killed. Give the job at least that long. A cancelled job's packer logs and serial console
 are left on the data disk (`build/` under the `MVM_DATA_DIR` the Action sets): this repository's
 own self-test uploads just those on cancellation.
-Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or `token`
-is dropped. To keep them, upload the directory:
-
-```yaml
-      - uses: Mavergreen/mavericks-vm@v1
-        id: vm
-        with: ...
-      - if: failure() && steps.vm.outputs.logs-dir != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: mavericks-vm-logs
-          path: ${{ steps.vm.outputs.logs-dir }}
-```
+With `debug-on-error`, a guest that ran and failed also keeps its `system.log` and crash reports,
+read over ssh while it still answers. Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
+`token` is dropped. The Action uploads the directory itself, as an artifact named
+`mavericks-vm-logs-<job>-<attempt>-<random>` kept for 7 days; nothing in the workflow is needed.
 
 ## What's in the guest
 

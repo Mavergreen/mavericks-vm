@@ -1,0 +1,1 @@
+A failed step uploads its kept logs and serial console as a 7-day artifact; with debug-on-error, a failed guest also keeps its system.log and crash reports.

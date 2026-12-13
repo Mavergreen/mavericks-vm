@@ -74,6 +74,21 @@ if [ -n "${MVM_RUN:-}" ]; then printf '%s\n' "$MVM_RUN" | step subshell-check.sh
 # spec: tests/main.bats -- an artifact is readable by anyone who can read the repo, and GitHub
 #       masks a secret only in the job's log, so a kept file holding the image key or the token
 #       is dropped before the dir is named
+# spec: tests/main.bats -- with debug-on-error, a guest that ran and failed (a SIGBUS) still answers
+#       ssh: its system.log and crash reports are kept with the serial console; one that never booted
+#       answers nothing, bounded at 60 s each
+# shellcheck disable=SC2317,SC2329  # guest_logs runs from finish, the EXIT trap's
+guest_logs() {
+  local d="$MVM_LOG_DIR/guest" via=(timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes mavericks)
+  mkdir -p "$d/crash"
+  "${via[@]}" 'tail -n 5000 /var/log/system.log' > "$d/system.log" 2>/dev/null || true
+  # shellcheck disable=SC2016  # expanded in the guest
+  "${via[@]}" 'cd / && s=; sudo -n true 2>/dev/null && s="sudo -n"; set -- $(ls -d Library/Logs/DiagnosticReports Users/*/Library/Logs/DiagnosticReports 2>/dev/null); [ $# -eq 0 ] || $s tar cf - "$@"' 2>/dev/null \
+    | tar xf - -C "$d/crash" 2>/dev/null || true
+  find "$d" -type f -empty -delete 2>/dev/null; find "$d" -depth -type d -empty -delete 2>/dev/null
+  return 0
+}
+
 # shellcheck disable=SC2317,SC2329  # keep_logs runs from finish, the EXIT trap's
 keep_logs() {
   local f s
@@ -86,6 +101,7 @@ keep_logs() {
     done < <(grep -rlF -e "$s" "$MVM_LOG_DIR" 2>/dev/null)
   done
   echo "logs-dir=$MVM_LOG_DIR" >> "${GITHUB_OUTPUT:-/dev/null}"
+  echo "logs-name=mavericks-vm-logs-${GITHUB_JOB:-job}-${GITHUB_RUN_ATTEMPT:-1}-$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')" >> "${GITHUB_OUTPUT:-/dev/null}"
   echo "mavericks-vm: this run's logs are kept in $MVM_LOG_DIR (the step's logs-dir output)"
 }
 
@@ -98,6 +114,7 @@ finish() {
     tail -n 40 "$data/serial.log" 2>/dev/null || true
     echo "::endgroup::"
   fi
+  if [ "$status" -ne 0 ] && [ "${MVM_DEBUG_ON_ERROR:-false}" = true ]; then guest_logs; fi
   if [ "$status" -ne 0 ]; then keep_logs; fi
   # spec: docs/superpowers/specs/2026-10-06-mavericks-vm-design.md "Safety" -- the decrypted guest
   #       leaves the disk when the step ends; a running QEMU keeps the files it has open, so later

@@ -257,11 +257,12 @@ JSON
 }
 
 # spec: tests/guest_logs.bats -- a failed guest build keeps its logs (Actions run 41250564922 kept
-#       none); the Action names them in logs-dir, and every self-test job that uses it uploads that
-#       dir, and only that dir, as an artifact when the job fails, under a name no other job's takes.
-#       A cancelled job's processes are killed (Actions run 41501371727, at the 6 h limit), so the Action
-#       keeps nothing: packer's two logs and the serial console are taken from the data disk, and only they.
-@test "every self-test job uploads the Action's kept logs when it fails, packer's logs when it is cancelled, and nothing else" {
+#       none), and a failed guest run left nothing to read (fleet 49136439105, wezterm 49150908068):
+#       the Action itself uploads logs-dir, and only that dir, when its step fails, under the name
+#       main.sh makes for it, for 7 days, so no consumer has to. A cancelled job's processes are
+#       killed (Actions run 41501371727, at the 6 h limit), so the Action keeps nothing: each
+#       self-test job takes packer's two logs and the serial console from the data disk, and only them.
+@test "the Action uploads its kept logs when it fails; each self-test job uploads packer's logs when it is cancelled, and nothing else" {
     REPO="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
     run python3 - "$REPO/.github/workflows/self-test.yml" "$REPO/action.yml" <<'PY'
 import sys, yaml
@@ -271,18 +272,37 @@ bad = []
 out = action.get("outputs", {}).get("logs-dir", {})
 if out.get("value") != "${{ steps.main.outputs.logs-dir }}":
     bad.append("action.yml: no logs-dir output from the main step")
+asteps = action["runs"]["steps"]
+ids = [s.get("id") for s in asteps]
+ups = [s for s in asteps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+if len(ups) != 1:
+    bad.append("action.yml: not one upload step")
+else:
+    u = ups[0]
+    if asteps.index(u) < ids.index("main"):
+        bad.append("action.yml: the upload comes before the main step")
+    if str(u.get("if", "")).strip() != "failure() && steps.main.outputs.logs-dir != ''":
+        bad.append("action.yml: upload if is " + repr(u.get("if")))
+    w = u.get("with", {})
+    if w.get("path") != "${{ steps.main.outputs.logs-dir }}":
+        bad.append("action.yml: upload path is " + repr(w.get("path")))
+    if w.get("name") != "${{ steps.main.outputs.logs-name }}":
+        bad.append("action.yml: upload name is " + repr(w.get("name")))
+    if str(w.get("retention-days")) != "7":
+        bad.append("action.yml: retention is " + repr(w.get("retention-days")))
 names = []
 for name, job in jobs.items():
     steps = job.get("steps", [])
     for i, s in enumerate(steps):
         if s.get("uses") != "./":
             continue
-        sid = s.get("id")
-        ups = [t for t in steps[i + 1:] if str(t.get("uses", "")).startswith("actions/upload-artifact@")]
-        fails = [t for t in ups if not str(t.get("if", "")).startswith("cancelled()")]
-        cancels = [t for t in ups if str(t.get("if", "")).startswith("cancelled()")]
-        if not sid or len(fails) != 1 or len(cancels) != 1:
-            bad.append(name + ": not one upload on failure and one on cancellation after the Action, or the Action has no id")
+        jups = [t for t in steps[i + 1:] if str(t.get("uses", "")).startswith("actions/upload-artifact@")]
+        fails = [t for t in jups if not str(t.get("if", "")).startswith("cancelled()")]
+        cancels = [t for t in jups if str(t.get("if", "")).startswith("cancelled()")]
+        if fails:
+            bad.append(name + ": uploads the kept logs itself, which the Action already does")
+        if len(cancels) != 1:
+            bad.append(name + ": not one upload on cancellation after the Action")
             continue
         c = cancels[0]
         if str(c.get("if", "")).strip() != "cancelled() && env.MVM_DATA_DIR != ''":
@@ -295,16 +315,6 @@ for name, job in jobs.items():
         if "github.run_attempt" not in str(cw.get("name", "")):
             bad.append(name + ": cancelled artifact name lacks the attempt")
         names.append(str(cw.get("name", "")))
-        u = fails[0]
-        want_if = "failure() && steps.%s.outputs.logs-dir != ''" % sid
-        if str(u.get("if", "")).strip() != want_if:
-            bad.append(name + ": upload if is " + repr(u.get("if")))
-        w = u.get("with", {})
-        if w.get("path") != "${{ steps.%s.outputs.logs-dir }}" % sid:
-            bad.append(name + ": upload path is " + repr(w.get("path")))
-        if "github.run_attempt" not in str(w.get("name", "")):
-            bad.append(name + ": artifact name lacks the attempt")
-        names.append(str(w.get("name", "")))
 if len(set(names)) != len(names):
     bad.append("two jobs share an artifact name")
 if "matrix" in str(jobs.get("guest", {})) and not any("strategy.job-index" in n for n in names):

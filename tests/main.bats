@@ -740,6 +740,24 @@ B
     grep -qxF "logs-dir=$RUNNER_TEMP/mavericks-vm-logs" "$GITHUB_OUTPUT"
 }
 
+# spec: a guest that ran and failed (wezterm 49150908068's SIGBUS) still answers ssh, so with
+#       debug-on-error its system.log and crash reports are asked for; the kept logs get an artifact name of their own
+@test "a failed run asks the guest for its system.log and crash reports, and names the kept logs uniquely" {
+    export RUNNER_TEMP="$BATS_TEST_TMPDIR/rt" GITHUB_JOB=tests GITHUB_RUN_ATTEMPT=2
+    mkdir -p "$MVM_DATA_DIR"; echo 'the guest reset' > "$MVM_DATA_DIR/serial.log"
+    MVM_DEBUG_ON_ERROR=true STUB_SSH_UP=1 STUB_FAIL='run.sh *' run main
+    [ "$status" -ne 0 ]
+    grep -q 'ssh .* mavericks tail -n 5000 /var/log/system.log' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    grep -q 'ssh .* mavericks .*Library/Logs/DiagnosticReports' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    grep -q 'the guest reset' "$RUNNER_TEMP/mavericks-vm-logs/boot-serial.log"
+    one="$(sed -n 's/^logs-name=//p' "$GITHUB_OUTPUT")"
+    [[ "$one" == mavericks-vm-logs-tests-2-* ]] || { cat "$GITHUB_OUTPUT"; false; }
+    : > "$GITHUB_OUTPUT"
+    STUB_FAIL='run.sh *' run main
+    two="$(sed -n 's/^logs-name=//p' "$GITHUB_OUTPUT")"
+    [ -n "$two" ] && [ "$one" != "$two" ] || { echo "$one / $two"; false; }
+}
+
 # spec: tests/aqua.bats -- aqua-session gives the guest's account a password and auto-login, so it
 #       starts after every snapshot (no cached image holds either) and before run, which needs it;
 #       without the input there is no session

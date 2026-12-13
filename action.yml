@@ -225,6 +225,17 @@ runs:
         MVM_BASE_RECIPE: ${{ steps.key.outputs.recipe }}
       run: bash "$GITHUB_ACTION_PATH/scripts/main.sh"
 
+    # spec: tests/self_test_workflow.bats -- a failed guest left nothing to read twice (fleet 49136439105's
+    #       reset, wezterm 49150908068's SIGBUS): every consumer gets the kept logs, under a name no other
+    #       use in the run takes
+    - name: Keep the guest's logs
+      if: failure() && steps.main.outputs.logs-dir != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.main.outputs.logs-name }}
+        path: ${{ steps.main.outputs.logs-dir }}
+        retention-days: 7
+
     # spec: tests/image.bats -- a cache entry's name can never be reused, so each save gets a new
     #       one; when a guest is rebuilt because the cached one would not decrypt, restore's prefix
     #       match then takes the newer entry, and the old one ages out

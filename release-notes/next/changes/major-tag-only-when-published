@@ -1,0 +1,1 @@
+The release job now moves the major version only when it actually published a release.

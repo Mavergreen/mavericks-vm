@@ -127,6 +127,7 @@ jobs:
 
   major-tag:
     needs: [version-check, publish]
+    if: needs.publish.outputs.published == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write

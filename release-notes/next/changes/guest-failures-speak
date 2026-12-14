@@ -1,0 +1,1 @@
+A guest that boots and then fails now keeps its system.log and install.log and names the failing command, and copying the workspace in survives automount's silent exit 1.

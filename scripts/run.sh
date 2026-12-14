@@ -17,12 +17,13 @@ ws="${GITHUB_WORKSPACE:?run.sh: GITHUB_WORKSPACE is unset}"
 #       prepare and run before the boot
 bash "$(dirname "$0")/subshell-check.sh" step < "$1" || exit 1
 cfg="$HOME/.ssh/config"
-f="$(ssh -F "$cfg" -n mavericks 'mktemp /tmp/mavericks-vm-run.XXXXXX')" || exit 1
+# spec: tests/run.bats -- a script that never reached the guest says so, with ssh's status
+f="$(ssh -F "$cfg" -n mavericks 'mktemp /tmp/mavericks-vm-run.XXXXXX')" || { rc=$?; echo "run.sh: the guest made no file for the script: ssh exited $rc" >&2; exit 1; }
 {
   for n in ${MVM_ENVS:-}; do
     if [ -n "${!n+set}" ]; then printf 'export %s=%q\n' "$n" "${!n}"; fi
   done
   printf 'cd %q || exit 1\n' "$ws"
   cat "$1"
-} | ssh -F "$cfg" mavericks "cat > $f" || exit 1
+} | ssh -F "$cfg" mavericks "cat > $f" || { rc=$?; echo "run.sh: the script did not reach the guest's $f: exit $rc" >&2; exit 1; }
 ssh -F "$cfg" -n mavericks "sh -e $f; s=\$?; rm -f $f; exit \$s"

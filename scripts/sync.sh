@@ -7,9 +7,18 @@
 set -euo pipefail
 
 case "${1:-}" in in|out) ;; *) echo "usage: sync.sh in|out" >&2; exit 2 ;; esac
+mode="$1"
 ws="${GITHUB_WORKSPACE:?sync.sh: GITHUB_WORKSPACE is unset}"
 cfg="$HOME/.ssh/config"
-ssh_() { ssh -F "$cfg" mavericks "$@"; }
+# spec: tests/run.bats "a failing guest command or copy is named, with its status" -- set -e alone
+#       ended the step on a bare exit (vintagefs 49196434160, prospero 49225771745)
+trap 'rc=$?; echo "sync.sh $mode: ${BASH_COMMAND%% *} (line $LINENO) exited $rc" >&2' ERR
+ssh_() {
+  local rc=0
+  ssh -F "$cfg" mavericks "$@" || rc=$?
+  [ "$rc" -eq 0 ] || echo "sync.sh $mode: the guest's command exited $rc: ${1%%$'\n'*}" >&2
+  return "$rc"
+}
 wsq="$(printf '%q' "$ws")"
 
 if [ "$1" = in ]; then
@@ -19,7 +28,19 @@ if [ "$1" = in ]; then
   #           GitHub's workspaces live under /home/runner/work; switching the map off and
   #           re-reading it frees /home (MEASURED 2026-10-06 on a 10.9.5 guest). Only the
   #           throwaway overlay changes.
-  ssh_ "if grep -q '^/home' /etc/auto_master 2>/dev/null; then sudo sed -i '' 's|^/home|#/home|' /etc/auto_master && sudo automount -vc > /dev/null; fi"
+  # platform: 10.9's automount -vc fails with exit 1 and prints nothing (MEASURED 2026-12-14 on 10.9.5, without root),
+  #           and just after boot it did (vintagefs 49196434160, prospero 49225771745), so /home
+  #           itself is what is checked, and re-read again while it stays mounted
+  ssh_ "$(cat <<'GUEST'
+if grep -q '^/home' /etc/auto_master 2>/dev/null; then sudo sed -i '' 's|^/home|#/home|' /etc/auto_master || exit 1; fi
+i=0
+while mount | grep -q ' on /home (autofs'; do
+  if [ "$i" -ge 5 ]; then echo "sync.sh: /home is still auto_home's after $i runs of automount -vc; the last exited $s, saying: $o" >&2; exit 1; fi
+  [ "$i" -eq 0 ] || sleep 2
+  o="$(sudo automount -vc 2>&1)"; s=$?; i=$((i + 1))
+done
+GUEST
+)"
   ssh_ "sudo mkdir -p $wsq && sudo chown vagrant $wsq"
   case "${MVM_SYNC:-rsync}" in
     no) ;;

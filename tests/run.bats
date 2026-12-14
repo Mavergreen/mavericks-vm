@@ -41,6 +41,57 @@ run_() { bash "$REPO/scripts/run.sh" "$@"; }
     [ -n "$line" ] && [ -n "$mk" ] && [ "$line" -le "$mk" ]
 }
 
+# spec: 10.9's automount -vc can exit 1 and print nothing just after boot, and sync.sh's set -e
+#       then ended the step with no word (vintagefs 49196434160, prospero 49225771745); what the
+#       workspace needs is /home free, so that is what is checked, and a run that left it mounted
+#       is tried again
+@test "an automount that exits 1 but frees /home is no failure" {
+    touch "$BATS_TEST_TMPDIR/home-autofs"; echo 1 > "$BATS_TEST_TMPDIR/automount-status"
+    run sync_ in
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ ! -e "$BATS_TEST_TMPDIR/home-autofs" ]
+    grep -q '^sudo mkdir -p' "$STUB_LOG"
+}
+
+@test "an automount that leaves /home mounted is run again until it frees it" {
+    touch "$BATS_TEST_TMPDIR/home-autofs"; echo 2 > "$BATS_TEST_TMPDIR/automount-keeps-home"
+    echo 1 > "$BATS_TEST_TMPDIR/automount-status"
+    run sync_ in
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ "$(grep -c '^sudo automount -vc' "$STUB_LOG")" -eq 3 ] || { cat "$STUB_LOG"; false; }
+}
+
+@test "a /home that stays mounted fails sync, saying so, with automount's status" {
+    touch "$BATS_TEST_TMPDIR/home-autofs"; echo 99 > "$BATS_TEST_TMPDIR/automount-keeps-home"
+    echo 1 > "$BATS_TEST_TMPDIR/automount-status"
+    run sync_ in
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"/home is still auto_home's after 5 runs of automount -vc; the last exited 1"* ]] || { echo "$output"; false; }
+    [ "$(grep -c '^sudo automount -vc' "$STUB_LOG")" -eq 5 ]
+    run grep -q '^sudo mkdir -p' "$STUB_LOG"
+    [ "$status" -ne 0 ]
+}
+
+@test "a /home that is not mounted asks automount nothing" {
+    run sync_ in
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    run grep -q '^sudo automount' "$STUB_LOG"
+    [ "$status" -ne 0 ]
+}
+
+# spec: every way sync fails says which command and its status, never a bare exit
+@test "a failing guest command or copy is named, with its status" {
+    touch "$BATS_TEST_TMPDIR/home-autofs"; echo 99 > "$BATS_TEST_TMPDIR/automount-keeps-home"
+    run sync_ in
+    [[ "$output" == *"sync.sh in: the guest's command exited 1:"* ]] || { echo "$output"; false; }
+    rm -f "$BATS_TEST_TMPDIR/home-autofs"
+    STUB_RSYNC_STATUS=23 run sync_ in
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"sync.sh in: rsync"*"exited 23"* ]] || { echo "$output"; false; }
+    STUB_RSYNC_STATUS=12 run sync_ out
+    [[ "$output" == *"sync.sh out: rsync"*"exited 12"* ]] || { echo "$output"; false; }
+}
+
 @test "scp and tar carry the workspace too; no carries nothing" {
     MVM_SYNC=scp run sync_ in
     grep -qF "scp -F $HOME/.ssh/config -r -q $GITHUB_WORKSPACE/. mavericks:" "$STUB_LOG"
@@ -122,6 +173,14 @@ echo after > after.txt
     run run_ "$SCRIPT"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     [ -e "$GITHUB_WORKSPACE/after.txt" ]
+}
+
+# spec: a script that never reached the guest says so, with ssh's status
+@test "a script that cannot reach the guest is named, with ssh's status" {
+    printf 'true\n' > "$SCRIPT"
+    STUB_SSH_UP= run run_ "$SCRIPT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"run.sh: the guest made no file for the script: ssh exited 255"* ]] || { echo "$output"; false; }
 }
 
 @test "envs reach the guest with their values intact, and only those named" {

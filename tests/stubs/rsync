@@ -1,3 +1,5 @@
 #!/bin/bash
 # platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
+# STUB_RSYNC_STATUS: the status it exits with (default 0), as rsync does when a copy fails
 printf "rsync %s\n" "$*" >> "$STUB_LOG"
+exit "${STUB_RSYNC_STATUS:-0}"

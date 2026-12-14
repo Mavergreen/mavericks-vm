@@ -16,8 +16,8 @@ if [ "${1:-}" = --install ]; then
   exit 0
 fi
 [ $# -eq 1 ] || { echo "usage: shell-wrapper.sh --install | <script-file>" >&2; exit 2; }
-bash "$here/sync.sh" in || exit 1
+bash "$here/sync.sh" in || { echo "::error title=mavericks-vm::copying the workspace into the guest failed"; exit 1; }
 bash "$here/run.sh" "$1"; status=$?
 # spec: tests/run.bats -- a failing step still copies back, then reports its own status
-bash "$here/sync.sh" out || exit 1
+bash "$here/sync.sh" out || { echo "::error title=mavericks-vm::copying the workspace back from the guest failed"; exit 1; }
 exit "$status"

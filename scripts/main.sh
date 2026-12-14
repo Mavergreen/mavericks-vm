@@ -25,6 +25,7 @@ step() { bash "$here/$1" "${@:2}"; }
 #       never data-dir, whose images this step removes; named in logs-dir for a workflow to upload
 export MVM_LOG_DIR="${MVM_LOG_DIR:-${RUNNER_TEMP:-$data}/mavericks-vm-logs}"
 store="${MVM_STORE:-registry}"
+booted=false  # true while the guest has answered ssh: only then is it asked for its logs
 
 # spec: docs/superpowers/specs/2026-10-06-mavericks-vm-design.md "Two tiers" (in
 #       packer-plugin-macosx) -- the repo tier keeps an actions/cache entry per image, so a change
@@ -74,14 +75,15 @@ if [ -n "${MVM_RUN:-}" ]; then printf '%s\n' "$MVM_RUN" | step subshell-check.sh
 # spec: tests/main.bats -- an artifact is readable by anyone who can read the repo, and GitHub
 #       masks a secret only in the job's log, so a kept file holding the image key or the token
 #       is dropped before the dir is named
-# spec: tests/main.bats -- with debug-on-error, a guest that ran and failed (a SIGBUS) still answers
-#       ssh: its system.log and crash reports are kept with the serial console; one that never booted
-#       answers nothing, bounded at 60 s each
+# spec: tests/main.bats -- a guest that answered ssh and then failed (a SIGBUS, or a step that said
+#       nothing) still answers: its system.log, install.log and crash reports are kept with the serial
+#       console, debug-on-error or not, bounded at 60 s each; one that never answered is asked nothing
 # shellcheck disable=SC2317,SC2329  # guest_logs runs from finish, the EXIT trap's
 guest_logs() {
   local d="$MVM_LOG_DIR/guest" via=(timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes mavericks)
   mkdir -p "$d/crash"
   "${via[@]}" 'tail -n 5000 /var/log/system.log' > "$d/system.log" 2>/dev/null || true
+  "${via[@]}" 'tail -n 5000 /var/log/install.log' > "$d/install.log" 2>/dev/null || true
   # shellcheck disable=SC2016  # expanded in the guest
   "${via[@]}" 'cd / && s=; sudo -n true 2>/dev/null && s="sudo -n"; set -- $(ls -d Library/Logs/DiagnosticReports Users/*/Library/Logs/DiagnosticReports 2>/dev/null); [ $# -eq 0 ] || $s tar cf - "$@"' 2>/dev/null \
     | tar xf - -C "$d/crash" 2>/dev/null || true
@@ -110,11 +112,11 @@ finish() {
   status=$1
   if [ "$status" -ne 0 ] && [ "${MVM_DEBUG_ON_ERROR:-false}" = true ]; then
     echo "::group::mavericks-vm: the guest's system.log and serial console"
-    ssh -F "$HOME/.ssh/config" mavericks 'tail -n 100 /var/log/system.log' 2>&1 || true
+    if [ "$booted" = true ]; then ssh -F "$HOME/.ssh/config" mavericks 'tail -n 100 /var/log/system.log' 2>&1 || true; fi
     tail -n 40 "$data/serial.log" 2>/dev/null || true
     echo "::endgroup::"
   fi
-  if [ "$status" -ne 0 ] && [ "${MVM_DEBUG_ON_ERROR:-false}" = true ]; then guest_logs; fi
+  if [ "$status" -ne 0 ] && [ "$booted" = true ]; then guest_logs; fi
   if [ "$status" -ne 0 ]; then keep_logs; fi
   # spec: docs/superpowers/specs/2026-10-06-mavericks-vm-design.md "Safety" -- the decrypted guest
   #       leaves the disk when the step ends; a running QEMU keeps the files it has open, so later
@@ -256,12 +258,13 @@ if [ "$prepared_hit" = true ]; then
 else
   step boot.sh "$layer" || exit 1
 fi
-step shell-wrapper.sh --install || exit 1
+booted=true
+step shell-wrapper.sh --install || die "installing the custom shell"
 if [ "${MVM_SYNC_TIME:-false}" = true ]; then
   # platform: 10.9's date sets the clock from MMDDhhmmYYYY.SS, and the guest has no other source
-  ssh -F "$HOME/.ssh/config" mavericks "sudo date -u $(date -u +%m%d%H%M%Y.%S)" > /dev/null || exit 1
+  ssh -F "$HOME/.ssh/config" mavericks "sudo date -u $(date -u +%m%d%H%M%Y.%S)" > /dev/null || die "setting the guest's clock"
 fi
-step sync.sh in || exit 1
+step sync.sh in || die "copying the workspace into the guest"
 
 scriptfile() { f="$(mktemp "$data/script.XXXXXX")"; printf '%s\n' "$1" > "$f"; printf '%s' "$f"; }
 
@@ -273,10 +276,12 @@ if [ -n "${MVM_PREPARE:-}" ] && [ "$prepared_hit" = false ]; then
     #       cache-after-prepare is one more encrypted image under the prepared key, a delta over
     #       the layer
     step space.sh prepare || exit 1
+    booted=false
     step snapshot.sh "$layer" "$prepared" || exit 1
     push prepared "$pkey" "$prepared" "$prep"
     step boot.sh "$prepared" || exit 1
-    step sync.sh in || exit 1
+    booted=true
+    step sync.sh in || die "copying the workspace into the guest"
   fi
 fi
 
@@ -291,5 +296,5 @@ if [ -n "${MVM_RUN:-}" ]; then
   step run.sh "$(scriptfile "$MVM_RUN")"; status=$?
 fi
 # spec: tests/main.bats -- the workspace comes back whatever run's status was
-step sync.sh out || exit 1
+step sync.sh out || die "copying the workspace back from the guest"
 exit "$status"

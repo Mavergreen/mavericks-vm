@@ -6,7 +6,15 @@
 # `sudo shutdown -h now` power off the developer's own host, twice.
 printf 'sudo %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
 case "$1" in
-  chown|automount) exit 0 ;;            # no vagrant user here; no auto_master to reread
+  chown) exit 0 ;;                      # no vagrant user here
+  # As 10.9's automount -vc: frees /home (tests/stubs/guest/mount) and exits
+  # $STUB_ROOT/automount-status (default 0), printing nothing either way; while
+  # $STUB_ROOT/automount-keeps-home holds a count above 0, a run frees nothing and counts it down
+  automount)
+    r="${STUB_ROOT:-/nonexistent}" keep=0
+    keep="$(cat "$r/automount-keeps-home" 2>/dev/null || echo 0)"
+    if [ "$keep" -gt 0 ]; then echo $((keep - 1)) > "$r/automount-keeps-home"; else rm -f "$r/home-autofs"; fi
+    exit "$(cat "$r/automount-status" 2>/dev/null || echo 0)" ;;
   # spec: tests/stubs_safety.bats -- what they write is confined to the test's tmp dir
   mkdir) . "$(dirname "$0")/_confine.sh"; for a in "${@:2}"; do [[ "$a" == -* ]] || confine "$a"; done; exec "$@" ;;
   sed) . "$(dirname "$0")/_confine.sh"; confine "${@: -1}"; exec "$@" ;;

@@ -69,7 +69,7 @@ As with vmactions:
 | `cache-after-prepare` | `false` | Cache the guest again after `prepare`, so later runs with the same `prepare` and the same guest CPU skip it |
 | `cache-after-prepare-key-suffix` | | Change it to run `prepare` again and cache the result anew |
 | `custom-shell-name` | `mavericks` | Later steps can use `shell: mavericks {0}` |
-| `debug-on-error` | | On failure, print the guest's `system.log` |
+| `debug-on-error` | | On failure, also print the end of the guest's `system.log` |
 | `disable-cache` | `false` | Always build the guest; never use the cache |
 | `sync-time` | | Set the guest's clock from the runner's before `run` |
 | `data-dir` | `/mnt/mavericks-vm` | Where the guest's images live on the runner |
@@ -139,8 +139,9 @@ fit in GitHub's 6-hour job limit, and a job that limit cancels keeps nothing, si
 are killed. Give the job at least that long. A cancelled job's packer logs and serial console
 are left on the data disk (`build/` under the `MVM_DATA_DIR` the Action sets): this repository's
 own self-test uploads just those on cancellation.
-With `debug-on-error`, a guest that ran and failed also keeps its `system.log` and crash reports,
-read over ssh while it still answers. Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
+A guest that answered ssh and then failed also keeps its `system.log`, `install.log` and crash
+reports, read over ssh while it still answers; `debug-on-error` prints the end of `system.log` too.
+A step that fails after the boot is named in the log, with the guest command that failed and its status. Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
 `token` is dropped. The Action uploads the directory itself, as an artifact named
 `mavericks-vm-logs-<job>-<attempt>-<random>` kept for 7 days; nothing in the workflow is needed.
 

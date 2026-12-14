@@ -758,6 +758,33 @@ B
     [ -n "$two" ] && [ "$one" != "$two" ] || { echo "$one / $two"; false; }
 }
 
+# spec: a step after the boot that fails without a word of its own is named here, so the step never
+#       ends on a bare "exit code 1" (vintagefs 49196434160, prospero 49225771745)
+@test "a step after the boot that fails is named" {
+    while IFS='|' read -r fail what; do
+        STUB_FAIL="$fail" run main
+        [ "$status" -ne 0 ] || { echo "$fail: passed"; false; }
+        [[ "$output" == *"::error title=mavericks-vm::$what failed"* ]] || { echo "$fail: $output"; false; }
+    done <<'CASES'
+shell-wrapper.sh --install|installing the custom shell
+sync.sh in|copying the workspace into the guest
+sync.sh out|copying the workspace back from the guest
+CASES
+    MVM_SYNC_TIME=true run main
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"::error title=mavericks-vm::setting the guest's clock failed"* ]] || { echo "$output"; false; }
+}
+
+# spec: a guest that answered ssh and then failed keeps its system.log and install.log, debug-on-error
+#       or not: a failure with no word of its own is read from them
+@test "a failure after the boot keeps the guest's system.log and install.log" {
+    export RUNNER_TEMP="$BATS_TEST_TMPDIR/rt"
+    STUB_SSH_UP=1 STUB_FAIL='sync.sh in' run main
+    [ "$status" -ne 0 ]
+    grep -q 'ssh .* mavericks tail -n 5000 /var/log/system.log' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    grep -q 'ssh .* mavericks tail -n 5000 /var/log/install.log' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+}
+
 # spec: tests/aqua.bats -- aqua-session gives the guest's account a password and auto-login, so it
 #       starts after every snapshot (no cached image holds either) and before run, which needs it;
 #       without the input there is no session

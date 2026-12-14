@@ -73,10 +73,18 @@ X
     grep -q 'mavericks .*system.log' "$STUB_LOG"
 }
 
-@test "without debug-on-error, a failure asks the guest for nothing more" {
+@test "without debug-on-error, a failed run prints none of the guest's system log" {
     MVM_RUN='fail' run bash "$S/main.sh"
-    run grep -q 'system.log' "$STUB_LOG"
+    [ "$status" -eq 7 ]
+    [[ "$output" != *"the guest's system.log and serial console"* ]] || { echo "$output"; false; }
+}
+
+@test "a guest that never answered is asked for nothing" {
+    printf '#!/bin/bash\nexit 1\n' > "$S/boot.sh"
+    MVM_DEBUG_ON_ERROR=true run bash "$S/main.sh"
     [ "$status" -ne 0 ]
+    run grep -q 'mavericks' "$STUB_LOG"
+    [ "$status" -ne 0 ] || { cat "$STUB_LOG"; false; }
 }
 
 @test "the key is masked, and printed nowhere else" {

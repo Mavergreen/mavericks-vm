@@ -1,0 +1,8 @@
+#!/bin/bash
+# platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
+# The stand-in guest's mount, which only lists: as 10.9's, /home is auto_home's, while
+# $STUB_ROOT/home-autofs exists (tests/stubs/sudo's automount removes it).
+printf 'mount %s\n' "$*" >> "${STUB_LOG:-/dev/null}"
+[ $# -eq 0 ] || { echo "stub mount: refusing '$*': it only lists" >&2; exit 1; }
+echo "/dev/disk0s2 on / (hfs, local, journaled)"
+[ ! -e "${STUB_ROOT:-/nonexistent}/home-autofs" ] || echo "map auto_home on /home (autofs, automounted, nobrowse)"

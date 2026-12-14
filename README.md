@@ -87,6 +87,7 @@ Plus five more:
 | `cpu-isa` | `none` | The guest CPU by the instructions it has: `none` (no AVX), `avx` (Sandy Bridge: AVX, not AVX2, FMA or BMI) or `avx2` (AVX2, FMA, BMI1 and BMI2 too). Under KVM a level is what the guest is *told*: the instructions above it still run on the runner's CPU, except that `none` makes the AVX family fault. `avx` and `avx2` make QEMU refuse a runner that lacks one of their instructions; `none`, the default line unchanged, does not. Not with `cpu-model` |
 | `cpu-model` | | The guest CPU, as QEMU's `-cpu`, instead of `cpu-isa`. Without a `vendor=`, it gets `vendor=GenuineIntel`: on GitHub's AMD runners, 10.9 hangs without it |
 | `cache-store` | `auto` | `repo` (your repo's own cache), `shared` (Mavergreen's), or `auto` |
+| `watch-processes` | `true` | Sample the guest's processes every 30 s from the boot on, for a failed step's logs (see "When it fails"); `false` for a timing-sensitive suite |
 | `aqua-session` | `false` | Log the guest in to a desktop before `run`, for tests that need an Aqua session (see below) |
 
 After the step, `ssh mavericks` reaches the guest from later steps.
@@ -142,7 +143,7 @@ own self-test uploads just those on cancellation.
 A guest that answered ssh and then failed also keeps its `system.log`, `install.log` and crash
 reports, read over ssh while it still answers; `debug-on-error` prints the end of `system.log` too.
 A step that fails after the boot is named in the log, with the guest command that failed and its status.
-From each boot on, the guest's processes are sampled every 30 seconds (state, flags, CPU, the load), the last
+From each boot on (unless `watch-processes: false`), the guest's processes are sampled every 30 seconds (state, flags, CPU, the load), the last
 60 samples kept in the guest; a process that stays a zombie or exiting from one sample to the next also gets
 a `spindump` of every thread's stacks, at most three. A failed step brings them back with a `ps` and a
 `spindump` taken then, under `guest/watch`. Every run's log names its host (CPU model and microcode, CPUs,

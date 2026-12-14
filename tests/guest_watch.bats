@@ -35,7 +35,20 @@ S
     [[ "$output" == *"mavericks-vm: guest: 2 CPUs, 4096 MB, Mac OS X 10.9.5 (13F1112)"* ]] || { echo "$output"; false; }
     cmp "$SSH_IN" "$REPO/scripts/guest-watch-loop.sh"
     grep -q 'mavericks rm -rf /tmp/mavericks-vm-watch && mkdir -p /tmp/mavericks-vm-watch && cat > /tmp/mavericks-vm-watch/loop.sh' "$STUB_LOG"
-    grep -qF -- '-n nohup sh /tmp/mavericks-vm-watch/loop.sh /tmp/mavericks-vm-watch > /dev/null 2>&1 < /dev/null &' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    grep -qF -- 'sh /tmp/mavericks-vm-watch/loop.sh /tmp/mavericks-vm-watch > /dev/null 2>&1 < /dev/null &' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+}
+
+@test "watch-processes false prints the guest's facts and starts nothing" {
+    run bash "$REPO/scripts/guest-watch.sh" start false
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"mavericks-vm: guest: 2 CPUs"* ]] || { echo "$output"; false; }
+    [[ "$output" == *"watch-processes is false"* ]] || { echo "$output"; false; }
+    [ "$(grep -c . "$STUB_LOG")" -eq 1 ] || { cat "$STUB_LOG"; false; }
+}
+
+@test "the loop starts niced" {
+    run bash "$REPO/scripts/guest-watch.sh" start true
+    grep -qF -- '-n nohup nice -n 10 sh /tmp/mavericks-vm-watch/loop.sh' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
 }
 
 @test "a guest that cannot be watched warns and fails nothing" {
@@ -59,7 +72,7 @@ S
 
 # The loop itself, in the foreground, over a stand-in ps whose table is PS_TABLE's file, and a sudo that
 # only records what it was asked
-loop() {
+loop_stubs() {
     cat > "$B/ps" <<'P'
 #!/bin/bash
 echo "  PID  PPID STAT        F     ELAPSED      TIME  %CPU COMMAND"
@@ -69,6 +82,9 @@ P
     printf '#!/bin/bash\necho "sudo $*" >> "$STUB_LOG"\n' > "$B/sudo"
     chmod +x "$B/ps" "$B/sysctl" "$B/sudo"
     W="$BATS_TEST_TMPDIR/w"; mkdir -p "$W"
+}
+loop() {
+    loop_stubs
     GUEST_WATCH_EVERY=0 GUEST_WATCH_SAMPLES="$1" timeout 30 sh "$REPO/scripts/guest-watch-loop.sh" "$W"
 }
 
@@ -114,4 +130,20 @@ P
     W="$BATS_TEST_TMPDIR/w"; mkdir -p "$W"
     GUEST_WATCH_EVERY=0 GUEST_WATCH_SAMPLES=6 timeout 30 sh "$REPO/scripts/guest-watch-loop.sh" "$W"
     [ "$(grep -c spindump "$STUB_LOG")" -eq 3 ] || { cat "$STUB_LOG"; false; }
+}
+
+# spec: it runs in every product's guest and must never change a product's outcome: a spindump that is not
+#       there, or a sudo that refuses, is logged, and the loop samples on
+@test "a missing spindump or a refusing sudo is logged, and the loop samples on" {
+    export PS_TABLE="$BATS_TEST_TMPDIR/table"
+    echo "  301   300 Z     6006  00:30  0:00.00   0.0 (python)" > "$PS_TABLE"
+    for sudo in 'shift; exec "$@"' 'echo "sudo: a password is required" >&2; exit 1'; do
+        loop_stubs
+        printf '#!/bin/bash\n%s\n' "$sudo" > "$B/sudo"; chmod +x "$B/sudo"
+        rm -rf "$W"; mkdir -p "$W"
+        run env GUEST_WATCH_EVERY=0 GUEST_WATCH_SAMPLES=5 timeout 30 sh "$REPO/scripts/guest-watch-loop.sh" "$W"
+        [ "$status" -eq 0 ] || { echo "$sudo: $output"; false; }
+        [ "$(ls "$W" | grep -c '^ps\.')" -eq 5 ] || { echo "$sudo: $(ls "$W")"; false; }
+        grep -qE '^[0-9TZ:-]* spindump 1 exited [1-9][0-9]* for pids 301 $' "$W/loop.log" || { echo "$sudo:"; cat "$W/loop.log"; false; }
+    done
 }

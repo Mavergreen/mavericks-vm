@@ -769,6 +769,10 @@ B
     [ "$(grep -A1 '^boot.sh' "$CALLS" | grep -c '^guest-watch.sh start')" -eq 2 ] || { cat "$CALLS"; false; }
     run grep -q '^guest-watch.sh collect' "$CALLS"
     [ "$status" -ne 0 ]
+    grep -qx 'guest-watch.sh start true' "$CALLS"
+    : > "$CALLS"
+    MVM_WATCH_PROCESSES=false run main
+    grep -qx 'guest-watch.sh start false' "$CALLS" || { cat "$CALLS"; false; }
     : > "$CALLS"
     export RUNNER_TEMP="$BATS_TEST_TMPDIR/rt"
     STUB_SSH_UP=1 STUB_FAIL='run.sh *' run main

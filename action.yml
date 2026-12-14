@@ -77,6 +77,9 @@ inputs:
   aqua-session:
     description: Log the guest in to a desktop before run, for tests that need an Aqua session -- the account gets a random password that only the guest holds, and auto-login; run a command in the session with /usr/local/bin/guest-macosx-aqua <command>
     default: 'false'
+  watch-processes:
+    description: Sample the guest's processes every 30 seconds from the boot on, and spindump one left a zombie, so a failed step keeps what a hang looked like; false for a timing-sensitive suite
+    default: 'true'
   cache-store:
     description: Where the encrypted guest is cached -- auto (shared for Mavergreen repos, else repo), shared (Mavergreen's private registry) or repo (this repo's own actions/cache)
     default: auto
@@ -119,6 +122,7 @@ runs:
         MVM_IN_DEBUG_ON_ERROR: ${{ inputs.debug-on-error }}
         MVM_IN_CACHE_STORE: ${{ inputs.cache-store }}
         MVM_IN_AQUA_SESSION: ${{ inputs.aqua-session }}
+        MVM_IN_WATCH_PROCESSES: ${{ inputs.watch-processes }}
       run: bash "$GITHUB_ACTION_PATH/scripts/inputs.sh"
 
     - name: Make the data and cache directories

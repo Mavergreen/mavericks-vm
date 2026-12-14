@@ -264,7 +264,7 @@ else
   step boot.sh "$layer" || exit 1
 fi
 booted=true
-step guest-watch.sh start
+step guest-watch.sh start "${MVM_WATCH_PROCESSES:-true}"
 step shell-wrapper.sh --install || die "installing the custom shell"
 if [ "${MVM_SYNC_TIME:-false}" = true ]; then
   # platform: 10.9's date sets the clock from MMDDhhmmYYYY.SS, and the guest has no other source
@@ -287,7 +287,7 @@ if [ -n "${MVM_PREPARE:-}" ] && [ "$prepared_hit" = false ]; then
     push prepared "$pkey" "$prepared" "$prep"
     step boot.sh "$prepared" || exit 1
     booted=true
-    step guest-watch.sh start
+    step guest-watch.sh start "${MVM_WATCH_PROCESSES:-true}"
     step sync.sh in || die "copying the workspace into the guest"
   fi
 fi

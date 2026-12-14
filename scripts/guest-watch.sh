@@ -1,7 +1,8 @@
 #!/bin/bash
 # platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, OpenSSH, GNU tar) -- this Action runs nowhere else
-#   usage: guest-watch.sh start          print the guest's facts and start guest-watch-loop.sh in it
+#   usage: guest-watch.sh start [true|false]  print the guest's facts and, unless false (the watch-processes
+#                                             input), start guest-watch-loop.sh in it, niced
 #          guest-watch.sh collect <dir>  the loop's samples, and a ps and a spindump taken now, into <dir>
 #          out:     exit 0 always: what this gathers is evidence, and a guest that cannot give it fails no step
 # spec: tests/guest_watch.bats -- QUEUE 241: a test that hangs on a child never reaped is killed by its own
@@ -19,8 +20,9 @@ case "${1:-}" in
     # shellcheck disable=SC2016  # expanded in the guest
     facts="$(g -n 'echo "$(sysctl -n hw.ncpu) CPUs, $(( $(sysctl -n hw.memsize) / 1048576 )) MB, Mac OS X $(sw_vers -productVersion) ($(sysctl -n kern.osversion))"' 2>/dev/null)" || facts="unreadable"
     echo "mavericks-vm: guest: $facts"
+    [ "${2:-true}" = true ] || { echo "mavericks-vm: watch-processes is false: the guest's processes are not sampled"; exit 0; }
     if ! g "rm -rf $w && mkdir -p $w && cat > $w/loop.sh" < "$here/guest-watch-loop.sh" \
-       || ! g -n "nohup sh $w/loop.sh $w > /dev/null 2>&1 < /dev/null &"; then
+       || ! g -n "nohup nice -n 10 sh $w/loop.sh $w > /dev/null 2>&1 < /dev/null &"; then
       echo "::warning title=mavericks-vm::the guest's process sampler did not start; a hang in this run will have no samples"
     fi
     exit 0 ;;
@@ -32,7 +34,7 @@ case "${1:-}" in
     timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
       "sudo -n /usr/sbin/spindump -notarget 5 20 -file $w/spindump-at-failure.txt > /dev/null 2>&1" || true
     timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
-      "cd $w 2>/dev/null && tar cf - ps.* spindump*.txt 2>/dev/null" | tar xf - -C "$d" 2>/dev/null || true
+      "cd $w 2>/dev/null && tar cf - ps.* spindump*.txt loop.log 2>/dev/null" | tar xf - -C "$d" 2>/dev/null || true
     exit 0 ;;
   *) echo "usage: guest-watch.sh start | collect <dir>" >&2; exit 2 ;;
 esac

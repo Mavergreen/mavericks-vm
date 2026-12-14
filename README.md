@@ -147,7 +147,15 @@ From each boot on (unless `watch-processes: false`), the guest's processes are s
 60 samples kept in the guest; a process that stays a zombie or exiting from one sample to the next also gets
 a `spindump` of every thread's stacks, at most three. A failed step brings them back with a `ps` and a
 `spindump` taken then, under `guest/watch`. Every run's log names its host (CPU model and microcode, CPUs,
-kernel, QEMU, KVM module, runner image) and its guest (CPUs, memory, OS build). Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
+kernel, QEMU, KVM module, runner image) and its guest (CPUs, memory, OS build).
+
+A test that hangs on a child it sent SIGTERM, with that child still in state `S` long after, has met a
+known race: with more than one vCPU, 10.9's kernel sometimes loses a SIGTERM that arrives while the child
+is exec'ing (QUEUE 241 in shipyard; `tools/reap-stress.c` measures it). SIGKILL is never lost, and a second
+SIGTERM always lands: a test harness or supervisor that sends SIGTERM again when the child is not reaped
+within about a second never hangs on it (1,066 of 1,066 in run 49265133123). How often it happens depends on
+the host: about 1 in 300 on GitHub's AWS-hosted Xeon 6975P-C, 1 in 20,000 or fewer elsewhere; with
+`cpu: 1` it was never seen. It is in 10.9 itself, so this Action cannot fix it. Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
 `token` is dropped. The Action uploads the directory itself, as an artifact named
 `mavericks-vm-logs-<job>-<attempt>-<random>` kept for 7 days; nothing in the workflow is needed.
 

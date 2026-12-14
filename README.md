@@ -141,7 +141,12 @@ are left on the data disk (`build/` under the `MVM_DATA_DIR` the Action sets): t
 own self-test uploads just those on cancellation.
 A guest that answered ssh and then failed also keeps its `system.log`, `install.log` and crash
 reports, read over ssh while it still answers; `debug-on-error` prints the end of `system.log` too.
-A step that fails after the boot is named in the log, with the guest command that failed and its status. Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
+A step that fails after the boot is named in the log, with the guest command that failed and its status.
+From each boot on, the guest's processes are sampled every 30 seconds (state, flags, CPU, the load), the last
+60 samples kept in the guest; a process that stays a zombie or exiting from one sample to the next also gets
+a `spindump` of every thread's stacks, at most three. A failed step brings them back with a `ps` and a
+`spindump` taken then, under `guest/watch`. Every run's log names its host (CPU model and microcode, CPUs,
+kernel, QEMU, KVM module, runner image) and its guest (CPUs, memory, OS build). Never an image: nothing of Apple's OS but those logs. A file holding `image-key` or
 `token` is dropped. The Action uploads the directory itself, as an artifact named
 `mavericks-vm-logs-<job>-<attempt>-<random>` kept for 7 days; nothing in the workflow is needed.
 

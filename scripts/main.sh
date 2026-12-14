@@ -7,7 +7,8 @@
 #                   MVM_BASE_RECIPE (optional: the plugin's base recipe, as action.yml's key step
 #                   fetched it; when empty, key.sh fetches it here)
 #          out:     run's exit status; in $GITHUB_OUTPUT, cache-after-prepare-hit, logs-dir (on a
-#                   failure that kept logs: build.sh's, guest-logs.sh's, the boot's serial console) and, in the repo
+#                   failure that kept logs: build.sh's, guest-logs.sh's, the boot's serial console, and a guest
+#                   that answered: its logs and guest-watch.sh's samples) and, in the repo
 #                   tier, cache-save-base, cache-save-layer and cache-save-prepared (true for each
 #                   image this run stored); the guest left running for later "ssh mavericks" and
 #                   custom-shell steps
@@ -72,6 +73,9 @@ if [ -n "${MVM_PREPARE:-}" ]; then printf '%s\n' "$MVM_PREPARE" | step subshell-
 if [ -n "${MVM_RUN:-}" ]; then printf '%s\n' "$MVM_RUN" | step subshell-check.sh run || unchecked=1; fi
 [ "$unchecked" = 0 ] || exit 1
 
+# spec: tests/main.bats -- QUEUE 241: every run names its host, so a guest flake can be laid against host classes
+step host-facts.sh
+
 # spec: tests/main.bats -- an artifact is readable by anyone who can read the repo, and GitHub
 #       masks a secret only in the job's log, so a kept file holding the image key or the token
 #       is dropped before the dir is named
@@ -84,6 +88,7 @@ guest_logs() {
   mkdir -p "$d/crash"
   "${via[@]}" 'tail -n 5000 /var/log/system.log' > "$d/system.log" 2>/dev/null || true
   "${via[@]}" 'tail -n 5000 /var/log/install.log' > "$d/install.log" 2>/dev/null || true
+  step guest-watch.sh collect "$d/watch"
   # shellcheck disable=SC2016  # expanded in the guest
   "${via[@]}" 'cd / && s=; sudo -n true 2>/dev/null && s="sudo -n"; set -- $(ls -d Library/Logs/DiagnosticReports Users/*/Library/Logs/DiagnosticReports 2>/dev/null); [ $# -eq 0 ] || $s tar cf - "$@"' 2>/dev/null \
     | tar xf - -C "$d/crash" 2>/dev/null || true
@@ -259,6 +264,7 @@ else
   step boot.sh "$layer" || exit 1
 fi
 booted=true
+step guest-watch.sh start
 step shell-wrapper.sh --install || die "installing the custom shell"
 if [ "${MVM_SYNC_TIME:-false}" = true ]; then
   # platform: 10.9's date sets the clock from MMDDhhmmYYYY.SS, and the guest has no other source
@@ -281,6 +287,7 @@ if [ -n "${MVM_PREPARE:-}" ] && [ "$prepared_hit" = false ]; then
     push prepared "$pkey" "$prepared" "$prep"
     step boot.sh "$prepared" || exit 1
     booted=true
+    step guest-watch.sh start
     step sync.sh in || die "copying the workspace into the guest"
   fi
 fi

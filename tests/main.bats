@@ -67,7 +67,7 @@ esac
 exit 0
 STUB
     chmod +x "$S/stub"
-    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh aqua.sh; do
+    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh aqua.sh host-facts.sh guest-watch.sh; do
         cp "$S/stub" "$S/$f"
     done
     export PATH="$REPO/tests/stubs:$PATH" STUB_LOG="$BATS_TEST_TMPDIR/stub.log"
@@ -98,7 +98,8 @@ drop() { for i in "$@"; do rm -rf "$(dir_of "$i")"; done; }
 id() { cat "$(dir_of "$1")/$2"; }
 
 main() { bash "$S/main.sh"; }
-order() { grep -oE '^[a-z-]+\.sh( (pull|push|in|out|hit|miss|layer|prepare|--install|--recipe|--prepared|--layer|--base))?' "$CALLS" | paste -sd' '; }
+# the image flow's steps; host-facts.sh and guest-watch.sh only gather evidence, and have tests of their own
+order() { grep -vE '^(host-facts|guest-watch)\.sh' "$CALLS" | grep -oE '^[a-z-]+\.sh( (pull|push|in|out|hit|miss|layer|prepare|--install|--recipe|--prepared|--layer|--base))?' | paste -sd' '; }
 called() { grep -qxF -- "$1" "$CALLS" || { echo "not called: $1"; cat "$CALLS"; false; }; }
 pushes() { grep '^image.sh push' "$CALLS" | sed "s|$MVM_DATA_DIR/||" | paste -sd' '; }
 boots() { grep '^boot.sh' "$CALLS" | sed "s|$MVM_DATA_DIR/||" | paste -sd' '; }
@@ -756,6 +757,27 @@ B
     STUB_FAIL='run.sh *' run main
     two="$(sed -n 's/^logs-name=//p' "$GITHUB_OUTPUT")"
     [ -n "$two" ] && [ "$one" != "$two" ] || { echo "$one / $two"; false; }
+}
+
+# spec: QUEUE 241 -- every run names its host before anything is pulled, and the guest is watched from each
+#       boot on; a failure after the boot collects what the watch saw
+@test "the host is named first, the guest is watched after each boot, and a failure collects the watch" {
+    drop prepared
+    MVM_CACHE_AFTER_PREPARE=true MVM_PREPARE='echo prep' run main
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ "$(grep -vE '^subshell-check' "$CALLS" | sed -n 1p)" = "host-facts.sh " ] || { cat "$CALLS"; false; }
+    [ "$(grep -A1 '^boot.sh' "$CALLS" | grep -c '^guest-watch.sh start')" -eq 2 ] || { cat "$CALLS"; false; }
+    run grep -q '^guest-watch.sh collect' "$CALLS"
+    [ "$status" -ne 0 ]
+    : > "$CALLS"
+    export RUNNER_TEMP="$BATS_TEST_TMPDIR/rt"
+    STUB_SSH_UP=1 STUB_FAIL='run.sh *' run main
+    [ "$status" -ne 0 ]
+    grep -qxF "guest-watch.sh collect $RUNNER_TEMP/mavericks-vm-logs/guest/watch" "$CALLS" || { cat "$CALLS"; false; }
+    : > "$CALLS"
+    STUB_FAIL='boot.sh */layer' run main
+    run grep -q '^guest-watch.sh' "$CALLS"
+    [ "$status" -ne 0 ]
 }
 
 # spec: a step after the boot that fails without a word of its own is named here, so the step never

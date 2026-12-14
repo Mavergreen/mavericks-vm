@@ -123,7 +123,7 @@ passed() {
     S="$BATS_TEST_TMPDIR/scripts"; mkdir -p "$S"
     cp "$REPO/scripts/main.sh" "$REPO/scripts/subshell-check.sh" "$S/"
     export CALLS="$BATS_TEST_TMPDIR/calls"; : > "$CALLS"
-    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh aqua.sh; do
+    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh aqua.sh host-facts.sh guest-watch.sh; do
         printf '#!/bin/bash\necho "%s $*" >> "$CALLS"\n' "$f" > "$S/$f"
     done
     export PATH="$REPO/tests/stubs:$PATH" STUB_LOG="$BATS_TEST_TMPDIR/stub.log"

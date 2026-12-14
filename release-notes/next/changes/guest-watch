@@ -1,0 +1,1 @@
+Every run now names its host and guest, and a failed step keeps 30-second samples of the guest's processes plus spindumps of any process left a zombie.

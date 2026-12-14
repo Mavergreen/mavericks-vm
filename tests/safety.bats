@@ -11,7 +11,7 @@ setup() {
     export HOME="$BATS_TEST_TMPDIR/home"; mkdir -p "$HOME/.ssh"; : > "$HOME/.ssh/config"
     S="$BATS_TEST_TMPDIR/scripts"; mkdir -p "$S"; cp "$REPO/scripts/main.sh" "$REPO/scripts/subshell-check.sh" "$S/"
     export CALLS="$BATS_TEST_TMPDIR/calls"; : > "$CALLS"
-    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh; do
+    for f in key.sh image.sh build.sh layer.sh boot.sh sync.sh run.sh shell-wrapper.sh space.sh snapshot.sh host-facts.sh guest-watch.sh; do
         cat > "$S/$f" <<STUB
 #!/bin/bash
 printf '%s %s\n' "$f" "\$*" >> "\$CALLS"

@@ -21,7 +21,7 @@ setup() {
 
 @test "what cannot be read is named unknown, and fails nothing" {
     rm -rf "$MVM_PROC" "$MVM_SYS"; printf '#!/bin/bash\nexit 127\n' > "$B/qemu-system-x86_64"
-    run bash "$REPO/scripts/host-facts.sh"
+    run env -u ImageOS -u ImageVersion bash "$REPO/scripts/host-facts.sh"
     [ "$status" -eq 0 ]
     [[ "$output" == "mavericks-vm: host: unknown CPU (microcode unknown), "* ]] || { echo "$output"; false; }
     [[ "$output" == *"QEMU unknown, KVM module none, image unknown unknown" ]] || { echo "$output"; false; }

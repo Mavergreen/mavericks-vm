@@ -649,7 +649,7 @@ RECIPE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         n=$((n + 1))
         action_step actions/cache/restore $n
         if [ $img = prepared ]; then [ "$(field if)" = "$KEY_IF && steps.key.outputs.prepared != ''" ]
-        elif [ $img = layer ]; then [ "$(field if)" = "env.MVM_BASE_ONLY != 'true' && $KEY_IF" ]
+        elif [ $img = layer ]; then [ "$(field if)" = "$KEY_IF && env.MVM_BASE_ONLY != 'true'" ]
         else [ "$(field if)" = "$KEY_IF" ]; fi
         [ "$(field with path)" = "\${{ env.MVM_BLOB_DIR }}/\${{ steps.key.outputs.$img }}.tar.zst.age" ]
         [ "$(field with key)" = "mavericks-vm-$img-\${{ steps.key.outputs.$img }}" ]

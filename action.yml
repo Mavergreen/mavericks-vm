@@ -169,7 +169,7 @@ runs:
         restore-keys: mavericks-vm-base-${{ steps.key.outputs.base }}-
 
     - name: Restore this repo's cached layer image
-      if: env.MVM_BASE_ONLY != 'true' && env.MVM_STORE == 'file' && env.MVM_DISABLE_CACHE != 'true'
+      if: env.MVM_STORE == 'file' && env.MVM_DISABLE_CACHE != 'true' && env.MVM_BASE_ONLY != 'true'
       uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ env.MVM_BLOB_DIR }}/${{ steps.key.outputs.layer }}.tar.zst.age

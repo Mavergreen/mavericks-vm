@@ -80,6 +80,9 @@ inputs:
   watch-processes:
     description: Sample the guest's processes every 30 seconds from the boot on, and spindump one left a zombie, so a failed step keeps what a hang looked like; false for a timing-sensitive suite
     default: 'true'
+  base-only:
+    description: Boot without the AquaTransport layer. Prepared images are never used or saved.
+    default: 'false'
   cache-store:
     description: Where the encrypted guest is cached -- auto (shared for Mavergreen repos, else repo), shared (Mavergreen's private registry) or repo (this repo's own actions/cache)
     default: auto
@@ -120,6 +123,7 @@ runs:
         MVM_IN_DEBUG: ${{ inputs.debug }}
         MVM_IN_SYNC_TIME: ${{ inputs.sync-time }}
         MVM_IN_DEBUG_ON_ERROR: ${{ inputs.debug-on-error }}
+        MVM_IN_BASE_ONLY: ${{ inputs.base-only }}
         MVM_IN_CACHE_STORE: ${{ inputs.cache-store }}
         MVM_IN_AQUA_SESSION: ${{ inputs.aqua-session }}
         MVM_IN_WATCH_PROCESSES: ${{ inputs.watch-processes }}
@@ -165,7 +169,7 @@ runs:
         restore-keys: mavericks-vm-base-${{ steps.key.outputs.base }}-
 
     - name: Restore this repo's cached layer image
-      if: env.MVM_STORE == 'file' && env.MVM_DISABLE_CACHE != 'true'
+      if: env.MVM_STORE == 'file' && env.MVM_DISABLE_CACHE != 'true' && env.MVM_BASE_ONLY != 'true'
       uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ env.MVM_BLOB_DIR }}/${{ steps.key.outputs.layer }}.tar.zst.age

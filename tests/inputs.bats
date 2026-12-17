@@ -35,7 +35,7 @@ want = {
     "cache-after-prepare-key-suffix": "", "debug-on-error": "", "vnc-password": "",
     "custom-shell-name": "mavericks", "token": "${{ github.token }}",
     "image-key": None, "cpu-model": "", "cpu-isa": "", "cache-store": "auto",
-    "aqua-session": "false", "watch-processes": "true",
+    "aqua-session": "false", "watch-processes": "true", "base-only": "false",
 }
 got = yaml.safe_load(open(sys.argv[1]))["inputs"]
 bad = [f"{k}: want default {v!r}, got {got.get(k, {}).get('default')!r}" if k in got else f"{k}: missing"
@@ -267,4 +267,16 @@ EOF
     : > "$GITHUB_ENV"
     MVM_IN_AQUA_SESSION=yes run inputs
     [ "$status" -ne 0 ]; [[ "$output" == *"aqua-session"* ]] || false
+}
+
+@test "base-only defaults off, validates and excludes prepared images" {
+    inputs
+    env_has MVM_BASE_ONLY=false
+    export MVM_IN_BASE_ONLY=true MVM_IN_CACHE_AFTER_PREPARE=true
+    : > "$GITHUB_ENV"
+    inputs
+    env_has MVM_BASE_ONLY=true
+    env_has MVM_CACHE_AFTER_PREPARE=false
+    MVM_IN_BASE_ONLY=maybe run inputs
+    [ "$status" -ne 0 ]
 }

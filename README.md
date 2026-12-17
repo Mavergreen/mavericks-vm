@@ -66,6 +66,7 @@ As with vmactions:
 | `mem` | `4096` | Guest memory, in MiB |
 | `cpu` | `2` | Guest CPU cores |
 | `nat` | | Port forwards, as `"host": "guest"` lines |
+| `base-only` | `false` | Boot without the AquaTransport layer. The base guest still uses Mavergreen OpenSSH. Any `prepare` commands run on each boot and prepared images are never loaded or saved. |
 | `cache-after-prepare` | `false` | Cache the guest again after `prepare`, so later runs with the same `prepare` and the same guest CPU skip it |
 | `cache-after-prepare-key-suffix` | | Change it to run `prepare` again and cache the result anew |
 | `custom-shell-name` | `mavericks` | Later steps can use `shell: mavericks {0}` |

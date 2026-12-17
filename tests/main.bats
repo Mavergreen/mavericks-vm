@@ -841,7 +841,8 @@ CASES
     run main
     [ "$status" -eq 0 ]
     called "boot.sh $MVM_DATA_DIR/box"
-    ! grep -E "layer.sh|snapshot.sh|image.sh (pull|push) ($L|$P)" "$CALLS"
+    run grep -E "layer.sh|snapshot.sh|image.sh (pull|push) ($L|$P)" "$CALLS"
+    [ "$status" -eq 1 ]
 }
 
 @test "base-only with cache disabled builds only the base" {
@@ -849,5 +850,6 @@ CASES
     run main
     [ "$status" -eq 0 ]
     called "boot.sh $MVM_DATA_DIR/box"
-    ! grep -E 'layer.sh|snapshot.sh|image.sh' "$CALLS"
+    run grep -E 'layer.sh|snapshot.sh|image.sh' "$CALLS"
+    [ "$status" -eq 1 ]
 }

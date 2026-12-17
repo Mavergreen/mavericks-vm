@@ -32,7 +32,7 @@ jobs:
             fi
             test ! -e /opt/pkg/bin/curl
             if env | grep -Eiq '^(DYLD_|.*_proxy=|SSL_CERT_|CURL_CA_BUNDLE=)'; then exit 1; fi
-            d=$(mktemp -d)
+            d=$(mktemp -d /tmp/stock.XXXXXX)
             pkgutil --pkgs > "$d/receipts"
             launchctl list > "$d/jobs"
             sudo launchctl list >> "$d/jobs"
@@ -46,5 +46,7 @@ jobs:
               security dump-trust-settings -d || true
               exit 1
             fi
-            test ! -e /usr/local/mavergreen
+            if grep '^dev\.mavergreen\.' "$d/receipts" | grep -Ev '^dev\.mavergreen\.(base|openssh)$'; then exit 1; fi
+            profile='(version 1)(allow default)(deny file-read* (subpath "/usr/local/mavergreen"))'
+            /usr/bin/sandbox-exec -p "$profile" /bin/sh -ec 'test ! -e /usr/local/mavergreen && test ! -r /usr/local/mavergreen/openssh/bin/ssh'
             echo 'Stock guest preflight passed'

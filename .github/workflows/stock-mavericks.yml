@@ -24,7 +24,12 @@ jobs:
             version=$(sw_vers -productVersion)
             test "$version" = 10.9.5
             /usr/bin/curl -V
-            test ! -e /usr/local/mavergreen
+            if test -e /usr/local/mavergreen; then
+              ls -la /usr/local/mavergreen
+              sudo find /usr/local/mavergreen -type f | head -30
+              pkgutil --pkgs | grep -i mavergreen || true
+              launchctl list | grep -i mavergreen || true
+            fi
             test ! -e /opt/pkg/bin/curl
             if env | grep -Eiq '^(DYLD_|.*_proxy=|SSL_CERT_|CURL_CA_BUNDLE=)'; then exit 1; fi
             d=$(mktemp -d)
@@ -41,4 +46,5 @@ jobs:
               security dump-trust-settings -d || true
               exit 1
             fi
+            test ! -e /usr/local/mavergreen
             echo 'Stock guest preflight passed'

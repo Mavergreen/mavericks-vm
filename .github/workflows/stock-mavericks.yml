@@ -21,7 +21,8 @@ jobs:
           run: |
             set -eu
             sw_vers
-            version=$(sw_vers -productVersion)n            test "$version" = 10.9.5
+            version=$(sw_vers -productVersion)
+            test "$version" = 10.9.5
             /usr/bin/curl -V
             test ! -e /usr/local/mavergreen
             test ! -e /opt/pkg/bin/curl

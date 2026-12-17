@@ -19,7 +19,7 @@ jobs:
           base-only: true
           copyback: false
           run: |
-            set -eu
+            set -eux
             sw_vers
             version=$(sw_vers -productVersion)
             test "$version" = 10.9.5
@@ -36,5 +36,9 @@ jobs:
             if test -d /usr/local; then sudo find /usr/local -iname '*aquatransport*' >> "$d/files"; fi
             if grep -Ei 'aqua[ ._-]*transport' "$d"/*; then exit 1; fi
             security find-certificate -a /Library/Keychains/System.keychain > "$d/custom"
-            test ! -s "$d/custom"
+            if test -s "$d/custom"; then
+              security find-certificate -a -Z /Library/Keychains/System.keychain | grep -E 'SHA-1 hash|labl'
+              security dump-trust-settings -d || true
+              exit 1
+            fi
             echo 'Stock guest preflight passed'

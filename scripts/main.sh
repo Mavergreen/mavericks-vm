@@ -206,14 +206,15 @@ push() {  # $1 = base, layer or prepared (pushed in that order); $2 = its key; $
   pushed "$1"
 }
 
+base_only="${MVM_BASE_ONLY:-false}"
 want_prepared=false
-if [ "${MVM_CACHE_AFTER_PREPARE:-false}" = true ] && [ -n "${MVM_PREPARE:-}" ]; then want_prepared=true; fi
+if [ "$base_only" != true ] && [ "${MVM_CACHE_AFTER_PREPARE:-false}" = true ] && [ -n "${MVM_PREPARE:-}" ]; then want_prepared=true; fi
 
 # spec: tests/main.bats -- disable-cache builds the base and the layer, and pulls and pushes nothing
 if [ "${MVM_DISABLE_CACHE:-false}" = true ]; then
   want_prepared=false
   build_base
-  build_layer
+  if [ "$base_only" != true ]; then build_layer; fi
 else
   # spec: tests/main.bats -- with no prepare, the prepared guest is the layer guest: it is cached as
   #       the layer, and nothing is cached under a prepared key
@@ -228,7 +229,7 @@ else
   if [ "$store" = file ]; then prune_blobs "$key" "$lkey" ${pkey:+"$pkey"}; fi
   step space.sh hit || exit 1
   if [ "$want_prepared" = true ]; then pull prepared "$pkey" "$prepared"; prep=$got; fi
-  pull layer "$lkey" "$layer"; lyr=$got
+  if [ "$base_only" != true ]; then pull layer "$lkey" "$layer"; lyr=$got; fi
   pull base "$key" "$box"; base=$got
 
   # spec: tests/main.bats -- an image is used only over the very image it was made over; one that
@@ -253,12 +254,14 @@ else
   fi
 
   if [ "$base" != hit ]; then build_base; push base "$key" "$box" "$base"; fi
-  if [ "$lyr" != hit ]; then build_layer; push layer "$lkey" "$layer" "$lyr"; fi
+  if [ "$base_only" != true ] && [ "$lyr" != hit ]; then build_layer; push layer "$lkey" "$layer" "$lyr"; fi
 fi
 prepared_hit=false; [ "$prep" != hit ] || prepared_hit=true
 echo "cache-after-prepare-hit=$prepared_hit" >> "${GITHUB_OUTPUT:-/dev/null}"
 
-if [ "$prepared_hit" = true ]; then
+if [ "$base_only" = true ]; then
+  step boot.sh "$box" || exit 1
+elif [ "$prepared_hit" = true ]; then
   step boot.sh "$prepared" || exit 1
 else
   step boot.sh "$layer" || exit 1

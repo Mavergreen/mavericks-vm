@@ -53,7 +53,7 @@ case "$f $1" in
   # boots only a whole chain: each delta's backing-id is the image-id of the image under it
   "boot.sh "*)
     data="$(dirname "$1")"
-    case "$(basename "$1")" in prepared) chain="prepared layer box" ;; layer) chain="layer box" ;; *) echo "boot.sh: not a layer or prepared dir: $1"; exit 1 ;; esac
+    case "$(basename "$1")" in box) chain="box" ;; prepared) chain="prepared layer box" ;; layer) chain="layer box" ;; *) echo "boot.sh: not a layer or prepared dir: $1"; exit 1 ;; esac
     up=""
     for d in $chain; do
       [ -s "$data/$d/image-id" ] || { echo "boot.sh: $d has no image-id"; exit 1; }
@@ -649,6 +649,7 @@ RECIPE=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         n=$((n + 1))
         action_step actions/cache/restore $n
         if [ $img = prepared ]; then [ "$(field if)" = "$KEY_IF && steps.key.outputs.prepared != ''" ]
+        elif [ $img = layer ]; then [ "$(field if)" = "env.MVM_BASE_ONLY != 'true' && $KEY_IF" ]
         else [ "$(field if)" = "$KEY_IF" ]; fi
         [ "$(field with path)" = "\${{ env.MVM_BLOB_DIR }}/\${{ steps.key.outputs.$img }}.tar.zst.age" ]
         [ "$(field with key)" = "mavericks-vm-$img-\${{ steps.key.outputs.$img }}" ]
@@ -832,4 +833,21 @@ CASES
     MVM_AQUA_SESSION=true STUB_FAIL='aqua.sh*' run main
     [ "$status" -eq 1 ]
     ! grep -q '^run.sh .*' <(sed -n '/^aqua.sh/,$p' "$CALLS") || false
+}
+
+@test "base-only boots box even with cached layer and prepared images" {
+    seed prepared
+    export MVM_BASE_ONLY=true MVM_CACHE_AFTER_PREPARE=true
+    run main
+    [ "$status" -eq 0 ]
+    called "boot.sh $MVM_DATA_DIR/box"
+    ! grep -E "layer.sh|snapshot.sh|image.sh (pull|push) ($L|$P)" "$CALLS"
+}
+
+@test "base-only with cache disabled builds only the base" {
+    export MVM_BASE_ONLY=true MVM_DISABLE_CACHE=true
+    run main
+    [ "$status" -eq 0 ]
+    called "boot.sh $MVM_DATA_DIR/box"
+    ! grep -E 'layer.sh|snapshot.sh|image.sh' "$CALLS"
 }

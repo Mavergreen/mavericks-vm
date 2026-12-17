@@ -1,0 +1,39 @@
+name: Stock Mavericks preflight
+on:
+  push:
+    branches: [curl-stock-mavericks]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          image-key: ${{ secrets.MAVERICKS_VM_KEY }}
+          base-only: true
+          copyback: false
+          run: |
+            set -eu
+            sw_vers
+            version=$(sw_vers -productVersion)n            test "$version" = 10.9.5
+            /usr/bin/curl -V
+            test ! -e /usr/local/mavergreen
+            test ! -e /opt/pkg/bin/curl
+            if env | grep -Eiq '^(DYLD_|.*_proxy=|SSL_CERT_|CURL_CA_BUNDLE=)'; then exit 1; fi
+            d=$(mktemp -d)
+            pkgutil --pkgs > "$d/receipts"
+            launchctl list > "$d/jobs"
+            sudo launchctl list >> "$d/jobs"
+            ps -ax > "$d/processes"
+            sudo find /Library -iname '*aquatransport*' > "$d/files"
+            if test -d /usr/local; then sudo find /usr/local -iname '*aquatransport*' >> "$d/files"; fi
+            if grep -Ei 'aqua[ ._-]*transport' "$d"/*; then exit 1; fi
+            security find-certificate -a /Library/Keychains/System.keychain > "$d/custom"
+            test ! -s "$d/custom"
+            echo 'Stock guest preflight passed'

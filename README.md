@@ -80,7 +80,7 @@ As with vmactions:
 | `vnc-password` | | Accepted and ignored: there is no screen |
 | `token` | `${{ github.token }}` | Pulls and pushes Mavergreen's shared cache; needs `packages: write` |
 
-Plus five more:
+Plus more:
 
 | Input | | |
 |---|---|---|

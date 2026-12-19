@@ -54,8 +54,8 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
 @test "without usb-disk-mb, no scratch disk is made or attached" {
     MVM_USB_DISK_MB= STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
-    ! grep -q scratchusb "$STUB_QEMU_ARGV"
-    ! grep -q MVM-SCRATCH-USB "$STUB_QEMU_ARGV"
+    ! grep -q scratchusb "$STUB_QEMU_ARGV" || false
+    ! grep -q MVM-SCRATCH-USB "$STUB_QEMU_ARGV" || false
     [ ! -e "$MVM_DATA_DIR/scratch-usb.img" ]
 }
 
@@ -64,7 +64,7 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     MVM_USB_DISK_MB=8 STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     [ "$(wc -c < "$MVM_DATA_DIR/scratch-usb.img")" -eq $((8 * 1024 * 1024)) ]
-    ! grep -q stale "$MVM_DATA_DIR/scratch-usb.img"
+    ! grep -q stale "$MVM_DATA_DIR/scratch-usb.img" || false
 }
 
 @test "the cached disk is a read-only backing file; writes go to an overlay under data-dir" {

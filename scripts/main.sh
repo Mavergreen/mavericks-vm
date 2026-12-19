@@ -261,12 +261,17 @@ fi
 prepared_hit=false; [ "$prep" != hit ] || prepared_hit=true
 echo "cache-after-prepare-hit=$prepared_hit" >> "${GITHUB_OUTPUT:-/dev/null}"
 
+# spec: tests/boot.bats -- usb-disk-mb's scratch disk goes only to the boot that runs the user's
+#       commands: the layer boot is that one unless prepare will be cached, and then the prepared
+#       image's boot is; a base-only boot builds an image and runs nothing
+first_runs=false
+if [ "$base_only" != true ] && { [ "$prepared_hit" = true ] || [ -z "${MVM_PREPARE:-}" ] || [ -z "$pkey" ]; }; then first_runs=true; fi
 if [ "$base_only" = true ]; then
   step boot.sh "$box" || exit 1
 elif [ "$prepared_hit" = true ]; then
-  step boot.sh "$prepared" || exit 1
+  MVM_RUN_BOOT=true step boot.sh "$prepared" || exit 1
 else
-  step boot.sh "$layer" || exit 1
+  MVM_RUN_BOOT=$first_runs step boot.sh "$layer" || exit 1
 fi
 booted=true
 step guest-watch.sh start "${MVM_WATCH_PROCESSES:-true}"
@@ -290,7 +295,7 @@ if [ -n "${MVM_PREPARE:-}" ] && [ "$prepared_hit" = false ]; then
     booted=false
     step snapshot.sh "$layer" "$prepared" || exit 1
     push prepared "$pkey" "$prepared" "$prep"
-    step boot.sh "$prepared" || exit 1
+    MVM_RUN_BOOT=true step boot.sh "$prepared" || exit 1
     booted=true
     step guest-watch.sh start "${MVM_WATCH_PROCESSES:-true}"
     step sync.sh in || die "copying the workspace into the guest"

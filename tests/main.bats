@@ -15,6 +15,7 @@ setup() {
 #!/bin/bash
 f="$(basename "$0")"
 printf '%s %s\n' "$f" "$*" >> "$CALLS"
+[ "$f" != boot.sh ] || echo "$(basename "$1") run=${MVM_RUN_BOOT:-}" >> "$BATS_TEST_TMPDIR/boot-env"
 # STUB_FAIL: a glob over "<step> <args>"; a match fails the step, with STUB_FAIL_STATUS (default
 # 1), printing STUB_SAY if set and otherwise nothing, as a step that fails silently would
 case "$f $*" in ${STUB_FAIL:-//}) [ -z "${STUB_SAY:-}" ] || echo "$STUB_SAY"; exit "${STUB_FAIL_STATUS:-1}" ;; esac
@@ -123,6 +124,19 @@ PREPARE_AGAIN="key.sh --recipe key.sh --prepared key.sh --layer key.sh --base sp
     called "image.sh pull $L $D/layer"
     called "image.sh pull $K $D/box"
     [ "$(boots)" = "boot.sh layer" ]
+}
+
+# spec: tests/boot.bats -- usb-disk-mb's scratch disk is for the boot that runs the user's commands
+@test "only the run boot is told so: the layer boot before a prepared image is built is not" {
+    MVM_CACHE_AFTER_PREPARE=true run main
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ "$(paste -sd' ' "$BATS_TEST_TMPDIR/boot-env")" = "layer run=false prepared run=true" ]
+}
+
+@test "a layer boot that goes on to run is the run boot" {
+    run main
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ "$(paste -sd' ' "$BATS_TEST_TMPDIR/boot-env")" = "layer run=true" ]
 }
 
 # spec: tests/safety.bats -- install-tools.sh found no hfsplus for the plugin's media microVM

@@ -1,0 +1,1 @@
+Attach usb-disk-mb's scratch USB disk only on the boot that runs your commands, not on image-build boots.

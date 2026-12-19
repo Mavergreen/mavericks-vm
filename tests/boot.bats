@@ -38,7 +38,7 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
 #       throwaway sparse file under data-dir, its own serial, never a host device, and nothing of
 #       the guest's own disk or OpenCore
 @test "usb-disk-mb attaches a sparse scratch usb-storage disk with its own serial" {
-    MVM_USB_DISK_MB=640 STUB_SSH_UP=1 run boot "$BOX"
+    MVM_USB_DISK_MB=640 MVM_RUN_BOOT=true STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     argv_has "id=scratchusb,if=none,format=raw,file=$MVM_DATA_DIR/scratch-usb.img"
     argv_has 'usb-storage,bus=usb.0,drive=scratchusb,serial=MVM-SCRATCH-USB'
@@ -59,9 +59,19 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     [ ! -e "$MVM_DATA_DIR/scratch-usb.img" ]
 }
 
+# spec: the scratch disk belongs to the boot that runs the user's run: commands; a base, layer or
+#       prepared image-build boot (main.sh sets MVM_RUN_BOOT=true only on the run boot) gets none
+@test "a build boot gets no scratch disk even with usb-disk-mb set" {
+    MVM_USB_DISK_MB=640 MVM_RUN_BOOT= STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    ! grep -q scratchusb "$STUB_QEMU_ARGV" || false
+    ! grep -q MVM-SCRATCH-USB "$STUB_QEMU_ARGV" || false
+    [ ! -e "$MVM_DATA_DIR/scratch-usb.img" ]
+}
+
 @test "a second boot starts from a fresh, blank scratch disk" {
     mkdir -p "$MVM_DATA_DIR"; echo stale > "$MVM_DATA_DIR/scratch-usb.img"
-    MVM_USB_DISK_MB=8 STUB_SSH_UP=1 run boot "$BOX"
+    MVM_USB_DISK_MB=8 MVM_RUN_BOOT=true STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     [ "$(wc -c < "$MVM_DATA_DIR/scratch-usb.img")" -eq $((8 * 1024 * 1024)) ]
     ! grep -q stale "$MVM_DATA_DIR/scratch-usb.img" || false

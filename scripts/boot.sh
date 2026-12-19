@@ -2,7 +2,7 @@
 # platform: host-agnostic -- Linux action and test harness; GNU tools where documented.
 # platform: GitHub's Linux runners only (bash, QEMU from apt, OpenSSH) -- this Action runs nowhere else
 #   usage: boot.sh <dir>     <dir> holds the box: box_0.img, OVMF_CODE.fd, OVMF_VARS.fd, opencore.img
-#          env in:  MVM_DATA_DIR, MVM_MEM, MVM_CPU, MVM_CPU_MODEL, MVM_NAT; MVM_KVM, MVM_SSH_PORT,
+#          env in:  MVM_DATA_DIR, MVM_MEM, MVM_CPU, MVM_CPU_MODEL, MVM_NAT, MVM_USB_DISK_MB; MVM_KVM, MVM_SSH_PORT,
 #                   MVM_SSH_TIMEOUT, MVM_SSH_INTERVAL (defaults: /dev/kvm, 2222, 600, 5)
 #          out:     the guest running, and "ssh mavericks" reaching it; on failure, exit 1 after the
 #                   one ::error naming the image (<dir>'s name: layer, prepared; box is the base)
@@ -48,6 +48,18 @@ for n in ${MVM_NAT:-}; do
   fwd="$fwd,hostfwd=$proto::$hp-:$gp"
 done
 
+# spec: tests/boot.bats -- usb-disk-mb: a blank sparse scratch disk made afresh at each boot, a file
+#       under data-dir (never a host device), on the same EHCI bus as OpenCore but with its own
+#       serial; main.sh deletes it when the step ends, as QEMU outlives this script
+scratch=()
+if [ -n "${MVM_USB_DISK_MB:-}" ]; then
+  usb_img="$data/scratch-usb.img"
+  rm -f -- "$usb_img"
+  truncate -s "${MVM_USB_DISK_MB}M" "$usb_img"
+  scratch=(-drive "id=scratchusb,if=none,format=raw,file=$usb_img"
+           -device "usb-storage,bus=usb.0,drive=scratchusb,serial=MVM-SCRATCH-USB")
+fi
+
 # spec: packer-plugin-macosx templates/mavericks/box.Vagrantfile.pkrtpl -- the box's own machine:
 #       q35 with EHCI and UHCI companions (10.9 cannot drive XHCI), OpenCore on usb-storage, the
 #       disk on IDE, e1000, VGA; the disk here is an overlay, so the cached image never changes
@@ -64,6 +76,7 @@ env -u MVM_IMAGE_KEY -u MVM_TOKEN qemu-system-x86_64 \
   -device ich9-usb-uhci3,masterbus=usb.0,firstport=4,bus=pcie.0,addr=0x1d.2 \
   -drive "id=opencore,if=none,format=raw,snapshot=on,file=$box/opencore.img" \
   -device usb-storage,bus=usb.0,drive=opencore \
+  "${scratch[@]}" \
   -drive "id=target,if=none,format=qcow2,detect-zeroes=unmap,discard=unmap,file=$overlay" \
   -device ide-hd,bus=ide.0,drive=target \
   -netdev "user,id=net0,$fwd" -device e1000-82545em,netdev=net0 \

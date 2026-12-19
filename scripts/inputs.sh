@@ -40,6 +40,13 @@ base_only="${MVM_IN_BASE_ONLY:-false}"; boolean base-only "$base_only"
 if [ "$base_only" = true ]; then after_prepare=false; fi
 watch_processes="${MVM_IN_WATCH_PROCESSES:-true}"; boolean watch-processes "$watch_processes"
 
+# spec: tests/inputs.bats -- usb-disk-mb is a scratch disk's size in MiB, 1 to 16384, or empty for none
+usb_disk_mb="${MVM_IN_USB_DISK_MB:-}"
+if [ -n "$usb_disk_mb" ]; then
+  case "$usb_disk_mb" in *[!0-9]*|0*) die "usb-disk-mb: want a whole number of MiB, 1 to 16384, or empty (got '$usb_disk_mb')" ;; esac
+  [ "${#usb_disk_mb}" -le 5 ] && [ "$usb_disk_mb" -le 16384 ] || die "usb-disk-mb: want a whole number of MiB, 1 to 16384, or empty (got '$usb_disk_mb')"
+fi
+
 sync="${MVM_IN_SYNC:-rsync}"
 case "$sync" in
   rsync|scp|tar|no) ;;
@@ -133,6 +140,7 @@ case "$cache_dir" in /*) ;; *) die "cache-dir: want an absolute path (got '$cach
   echo "MVM_AQUA_SESSION=$aqua_session"
   echo "MVM_BASE_ONLY=$base_only"
   echo "MVM_WATCH_PROCESSES=$watch_processes"
+  echo "MVM_USB_DISK_MB=$usb_disk_mb"
   echo "MVM_STORE=$store"
   echo "MVM_BLOB_DIR=$data_dir/blob"
 } >> "$GITHUB_ENV"

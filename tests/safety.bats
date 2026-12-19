@@ -67,6 +67,15 @@ X
     done
 }
 
+# spec: usb-disk-mb's scratch disk is throwaway: it goes when the step ends, passing or failing
+@test "when the step ends, the scratch USB disk is gone" {
+    for run in 'true' 'fail'; do
+        mkdir -p "$MVM_DATA_DIR"; printf scratch > "$MVM_DATA_DIR/scratch-usb.img"
+        MVM_RUN="$run" run bash "$S/main.sh"
+        [ ! -e "$MVM_DATA_DIR/scratch-usb.img" ] || { echo "run '$run': left scratch-usb.img"; false; }
+    done
+}
+
 @test "debug-on-error prints the guest's system log when run fails" {
     MVM_RUN='fail' MVM_DEBUG_ON_ERROR=true run bash "$S/main.sh"
     [ "$status" -eq 7 ]

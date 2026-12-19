@@ -131,6 +131,8 @@ finish() {
   #       cleanup, so the full layer guest it decrypted and build.sh's work dir (packer's output) go
   #       here too (a SIGKILL of the whole step runs no cleanup at all, this one included)
   rm -rf "$data/layer-full" "$data/build" 2>/dev/null || true
+  # spec: tests/main.bats -- usb-disk-mb's scratch disk is throwaway; QEMU keeps it open as it does the images
+  rm -f -- "$data/scratch-usb.img" 2>/dev/null || true
   exit "$status"
 }
 trap 'finish $?' EXIT

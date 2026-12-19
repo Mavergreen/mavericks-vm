@@ -89,6 +89,7 @@ Plus five more:
 | `cpu-model` | | The guest CPU, as QEMU's `-cpu`, instead of `cpu-isa`. Without a `vendor=`, it gets `vendor=GenuineIntel`: on GitHub's AMD runners, 10.9 hangs without it |
 | `cache-store` | `auto` | `repo` (your repo's own cache), `shared` (Mavergreen's), or `auto` |
 | `watch-processes` | `true` | Sample the guest's processes every 30 s from the boot on, for a failed step's logs (see "When it fails"); `false` for a timing-sensitive suite |
+| `usb-disk-mb` | | Attach a blank scratch USB disk of this many MiB (1 to 16384) to the guest, for tests that need a removable disk. It is a throwaway sparse file on the runner (never a host device), shown to the guest as USB mass storage with serial `MVM-SCRATCH-USB` beside OpenCore's, and deleted when the step ends |
 | `aqua-session` | `false` | Log the guest in to a desktop before `run`, for tests that need an Aqua session (see below) |
 
 After the step, `ssh mavericks` reaches the guest from later steps.

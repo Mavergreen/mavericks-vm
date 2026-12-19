@@ -34,6 +34,39 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     argv_has 'e1000-82545em,netdev=net0'
 }
 
+# spec: a scratch USB disk for tests that need a removable disk (Mavergreen/linuxfs's Erase): a
+#       throwaway sparse file under data-dir, its own serial, never a host device, and nothing of
+#       the guest's own disk or OpenCore
+@test "usb-disk-mb attaches a sparse scratch usb-storage disk with its own serial" {
+    MVM_USB_DISK_MB=640 STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    argv_has "id=scratchusb,if=none,format=raw,file=$MVM_DATA_DIR/scratch-usb.img"
+    argv_has 'usb-storage,bus=usb.0,drive=scratchusb,serial=MVM-SCRATCH-USB'
+    argv_has 'usb-storage,bus=usb.0,drive=opencore'
+    [ "$(wc -c < "$MVM_DATA_DIR/scratch-usb.img")" -eq $((640 * 1024 * 1024)) ]
+    # sparse, where this filesystem has holes at all (HFS+ does not: a probe file tells)
+    truncate -s 64M "$BATS_TEST_TMPDIR/probe"
+    if [ "$(du -k "$BATS_TEST_TMPDIR/probe" | cut -f1)" -lt 1024 ]; then
+        [ "$(du -k "$MVM_DATA_DIR/scratch-usb.img" | cut -f1)" -lt 1024 ] || { echo "not sparse"; false; }
+    fi
+}
+
+@test "without usb-disk-mb, no scratch disk is made or attached" {
+    MVM_USB_DISK_MB= STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    ! grep -q scratchusb "$STUB_QEMU_ARGV"
+    ! grep -q MVM-SCRATCH-USB "$STUB_QEMU_ARGV"
+    [ ! -e "$MVM_DATA_DIR/scratch-usb.img" ]
+}
+
+@test "a second boot starts from a fresh, blank scratch disk" {
+    mkdir -p "$MVM_DATA_DIR"; echo stale > "$MVM_DATA_DIR/scratch-usb.img"
+    MVM_USB_DISK_MB=8 STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    [ "$(wc -c < "$MVM_DATA_DIR/scratch-usb.img")" -eq $((8 * 1024 * 1024)) ]
+    ! grep -q stale "$MVM_DATA_DIR/scratch-usb.img"
+}
+
 @test "the cached disk is a read-only backing file; writes go to an overlay under data-dir" {
     STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ]

@@ -17,7 +17,7 @@ setup() {
         MVM_IN_SYNC=rsync MVM_IN_COPYBACK=true MVM_IN_USESH= MVM_IN_ENVS= MVM_IN_NAT= \
         MVM_IN_HAS_IMAGE_KEY=true MVM_IN_DISABLE_CACHE=false MVM_IN_CACHE_AFTER_PREPARE=false \
         MVM_IN_CACHE_AFTER_PREPARE_KEY_SUFFIX= MVM_IN_CUSTOM_SHELL_NAME=mavericks \
-        MVM_IN_DATA_DIR= MVM_IN_CACHE_DIR= MVM_IN_DEBUG= MVM_IN_SYNC_TIME= MVM_IN_DEBUG_ON_ERROR= MVM_IN_AQUA_SESSION= MVM_IN_WATCH_PROCESSES= \
+        MVM_IN_DATA_DIR= MVM_IN_CACHE_DIR= MVM_IN_DEBUG= MVM_IN_SYNC_TIME= MVM_IN_DEBUG_ON_ERROR= MVM_IN_AQUA_SESSION= MVM_IN_WATCH_PROCESSES= MVM_IN_USB_DISK_MB= \
         MVM_IN_CACHE_STORE=auto GITHUB_REPOSITORY_OWNER=Mavergreen
 }
 
@@ -35,7 +35,7 @@ want = {
     "cache-after-prepare-key-suffix": "", "debug-on-error": "", "vnc-password": "",
     "custom-shell-name": "mavericks", "token": "${{ github.token }}",
     "image-key": None, "cpu-model": "", "cpu-isa": "", "cache-store": "auto",
-    "aqua-session": "false", "watch-processes": "true", "base-only": "false",
+    "aqua-session": "false", "watch-processes": "true", "base-only": "false", "usb-disk-mb": "",
 }
 got = yaml.safe_load(open(sys.argv[1]))["inputs"]
 bad = [f"{k}: want default {v!r}, got {got.get(k, {}).get('default')!r}" if k in got else f"{k}: missing"
@@ -267,6 +267,25 @@ EOF
     : > "$GITHUB_ENV"
     MVM_IN_AQUA_SESSION=yes run inputs
     [ "$status" -ne 0 ]; [[ "$output" == *"aqua-session"* ]] || false
+}
+
+# spec: tests/boot.bats -- usb-disk-mb sizes a throwaway scratch USB disk for the guest; empty means none
+@test "usb-disk-mb is empty by default, takes 1 to 16384, and anything else is refused" {
+    run inputs
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    env_has MVM_USB_DISK_MB=
+    for ok in 1 640 16384; do
+        : > "$GITHUB_ENV"
+        MVM_IN_USB_DISK_MB=$ok run inputs
+        [ "$status" -eq 0 ] || { echo "$ok: $output"; false; }
+        env_has MVM_USB_DISK_MB=$ok
+    done
+    for bad in abc 0 -1 999999 16385 007 6.4 '64 0'; do
+        : > "$GITHUB_ENV"
+        MVM_IN_USB_DISK_MB=$bad run inputs
+        [ "$status" -ne 0 ] || { echo "'$bad' was accepted"; false; }
+        [[ "$output" == *"usb-disk-mb"* ]] || { echo "'$bad': $output"; false; }
+    done
 }
 
 @test "base-only defaults off, validates and excludes prepared images" {

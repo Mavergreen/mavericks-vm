@@ -83,6 +83,9 @@ inputs:
   base-only:
     description: Boot without the AquaTransport layer. Prepared images are never used or saved.
     default: 'false'
+  usb-disk-mb:
+    description: Attach a blank scratch USB disk of this many MiB (1 to 16384) to the guest, a throwaway sparse file on the runner that is never a host device and is deleted when the step ends; it shows as a USB mass-storage device with serial MVM-SCRATCH-USB, apart from OpenCore and the guest's disk. Empty for none
+    default: ''
   cache-store:
     description: Where the encrypted guest is cached -- auto (shared for Mavergreen repos, else repo), shared (Mavergreen's private registry) or repo (this repo's own actions/cache)
     default: auto
@@ -127,6 +130,7 @@ runs:
         MVM_IN_CACHE_STORE: ${{ inputs.cache-store }}
         MVM_IN_AQUA_SESSION: ${{ inputs.aqua-session }}
         MVM_IN_WATCH_PROCESSES: ${{ inputs.watch-processes }}
+        MVM_IN_USB_DISK_MB: ${{ inputs.usb-disk-mb }}
       run: bash "$GITHUB_ACTION_PATH/scripts/inputs.sh"
 
     - name: Make the data and cache directories

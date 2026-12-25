@@ -42,7 +42,7 @@ dispatch it is a fix every consumer's CI keeps failing without.
 
 ## Conformance deviations
 
-- release-assets: none. A GitHub Action is consumed by its tag, so a release is its notes alone (`publish-release.yml`'s `assets: none`), as vmactions publishes its own: a tarball of the tree would only copy GitHub's source downloads.
+- publish-conformance: the release carries notes only; revisit if it ever ships a file. A GitHub Action is consumed by its tag, so a release is its notes alone (`publish-release.yml`'s `assets: none`), as vmactions publishes its own: a tarball of the tree would only copy GitHub's source downloads.
 
 ## Upstream release notes
 

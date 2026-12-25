@@ -190,7 +190,8 @@ With `aqua-session: true`, the guest is logged in to a desktop before `run`:
 
 `/usr/local/bin/guest-macosx-aqua <command>` runs the command in that session, as the `ssh` user,
 in the current directory, with the environment `sudo -E` passes (it still resets `USER`, `LOGNAME`
-and its own `SUDO_*`); `--check` prints the session's state. Name it by its path: 10.9 gives an
+and its own `SUDO_*`), and exits as the command did. The command joins the login's security session
+too, so programs that ask for graphic access get it (Java's AWT is headless without it). `--check` prints the session's state. Name it by its path: 10.9 gives an
 `ssh` command a `PATH` without `/usr/local/bin`.
 
 On 10.9, loginwindow logs in by itself only at boot, and only with the account's password in

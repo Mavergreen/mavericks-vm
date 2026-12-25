@@ -176,6 +176,10 @@ jobs:
         run: |
           test "$(launchctl managername)" = Background
           test "$(/usr/local/bin/guest-macosx-aqua launchctl managername)" = Aqua
+          if python tests/session-probe.py; then echo "ssh's own session has graphic access, so the next check proves nothing"; exit 1; fi
+          /usr/local/bin/guest-macosx-aqua python tests/session-probe.py
+          s=0; /usr/local/bin/guest-macosx-aqua sh -c 'exit 77' || s=$?
+          [ "$s" -eq 77 ] || { echo "guest-macosx-aqua exited $s for a command that exited 77"; exit 1; }
           /usr/local/bin/guest-macosx-aqua open -a TextEdit
           i=0
           until ps -axo user=,comm= | grep -q "^$(id -un) .*/TextEdit$"; do

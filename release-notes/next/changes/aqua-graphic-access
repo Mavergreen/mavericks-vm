@@ -1,0 +1,1 @@
+Commands run with guest-macosx-aqua now have graphic access, so Java GUI apps start in the guest, and their exit status comes back unchanged.

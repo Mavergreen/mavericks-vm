@@ -54,25 +54,55 @@ sudo -u "$user" defaults write com.apple.SetupAssistant LastSeenCloudProductVers
 # spec: tests/aqua.bats -- MEASURED 2026-11-07: from root, `launchctl asuser <uid>` said Background;
 #       `launchctl bsexec <the user's loginwindow>` said Aqua, and needs root (task_for_pid). The
 #       user is found by uid: ps's user column is 8 characters wide.
+# spec: tests/aqua.bats -- MEASURED 2026-12-24: bsexec moves the bootstrap only. The command stayed in
+#       ssh's audit session, whose SessionGetInfo has no sessionHasGraphicAccess, so AWT was headless;
+#       a LaunchAgent loaded from there inherits that session too. Root joins loginwindow's.
+# platform: 10.9's xnu has audit_session_port (syscall 432, root's for another session) and
+#           audit_session_join (429); auditon (351) A_GETPINFO_ADDR (28) fills auditpinfo_addr, 56
+#           bytes with the pid at 0 and ap_asid at 40. The guest has perl and no compiler.
 helper="$root/usr/local/bin/guest-macosx-aqua"
 mkdir -p "$(dirname "$helper")" || fail "making $(dirname "$helper")"
 sed -e "s/@USER@/$user/g" -e "s/@UID@/$uid/g" > "$helper" <<'HELPER' || fail "writing $helper"
 #!/bin/sh
 # guest-macosx-aqua <command> [args...]: runs the command in @USER@'s Aqua session, as @USER@,
-#   here, with this environment as sudo -E passes it (installed by mavericks-vm's aqua-session)
+#   here, with this environment as sudo -E passes it, and exits as the command did (installed by
+#   mavericks-vm's aqua-session)
 # guest-macosx-aqua --check: says the session's state; exits 0 once it is Aqua with Dock and Finder
 [ $# -gt 0 ] || { echo "usage: guest-macosx-aqua <command> [args...] | --check" >&2; exit 2; }
 lw="$(ps -axo pid=,uid=,comm= | awk '$2 == @UID@ && $3 ~ /\/loginwindow$/ { print $1; exit }')"
+in_session() {
+  sudo -E /usr/bin/perl -e '
+    sub quit { print STDERR "guest-macosx-aqua: $_[0]: $!\n"; exit 1 }
+    my $lw = shift;
+    my $info = pack("l x52", $lw);
+    syscall(351, 28, $info, length $info) == 0 or quit("auditon A_GETPINFO_ADDR of loginwindow $lw");
+    my $asid = unpack("x40 l", $info);
+    my $port = pack("L", 0);
+    syscall(432, $asid, $port) == 0 or quit("audit_session_port $asid");
+    syscall(429, unpack("L", $port)) == $asid or quit("audit_session_join $asid");
+    exec @ARGV or quit("running $ARGV[0]");' "$lw" launchctl bsexec "$lw" "$@"
+}
 if [ "$1" = --check ]; then
   [ -n "$lw" ] || { echo "no loginwindow of @USER@'s"; exit 1; }
-  m="$(sudo launchctl bsexec "$lw" launchctl managername 2>&1)"
+  m="$(in_session launchctl managername 2>&1)"
   up="$(ps -axo pid=,uid=,comm= | awk '$2 == @UID@ && $3 ~ /\/(Dock|Finder)$/ { sub(/.*\//, "", $3); print $3 }' | sort -u | tr '\n' ' ')"
   echo "$m $up"
   [ "$m" = Aqua ] && [ "$up" = "Dock Finder " ]
   exit
 fi
 [ -n "$lw" ] || { echo "guest-macosx-aqua: @USER@ has no Aqua session (no loginwindow of theirs)" >&2; exit 1; }
-exec sudo -E launchctl bsexec "$lw" sudo -E -u @USER@ "$@"
+# platform: 10.9's launchctl bsexec exits 1 for any status but 0, so the command's own comes back in a
+#           file, made by @USER@, who writes it, since root may call this
+f="$(sudo -u @USER@ mktemp /tmp/guest-macosx-aqua.XXXXXX)" || exit 1
+trap 'rm -f "$f"' EXIT
+trap 'exit 1' HUP INT TERM
+s=0
+in_session sudo -E -u @USER@ /bin/sh -c 'f=$1; shift; "$@"; echo $? > "$f"' guest-macosx-aqua "$f" "$@" || s=$?
+said="$(cat "$f")"
+[ -z "$said" ] || exit "$said"
+[ "$s" -ne 0 ] || s=1
+echo "guest-macosx-aqua: the command did not report its exit status" >&2
+exit "$s"
 HELPER
 chmod 755 "$helper" || fail "making $helper executable"
 echo "aqua-session: auto-login on for $user, with a password only this guest holds; guest-macosx-aqua installed"

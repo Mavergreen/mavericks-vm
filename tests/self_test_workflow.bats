@@ -353,6 +353,7 @@ else:
         bad.append("the desktop session step must run in the guest, on the asking row only")
     for want in ('test "$(launchctl managername)" = Background',
                  'test "$(/usr/local/bin/guest-macosx-aqua launchctl managername)" = Aqua',
+                 "/usr/local/bin/guest-macosx-aqua python tests/session-probe.py",
                  "/usr/local/bin/guest-macosx-aqua open -a TextEdit", "TextEdit did not start"):
         if want not in s.get("run", ""):
             bad.append("the desktop session step lacks %r" % want)

@@ -104,15 +104,23 @@ sys.stdout.write(d.split(b"\0")[0].decode())' "$1"
     done
 }
 
-# The installed helper, run against a stand-in ps (PS_OUT: its lines, as pid uid comm) and sudo
-# (MANAGER: what launchctl managername says in the bootstrap; every call is recorded)
+# The installed helper, run against a stand-in ps (PS_OUT: its lines, as pid uid comm) and sudo, which
+# records every call, answers MANAGER for launchctl managername, else runs what follows the inner
+# "sudo -E -u <user>", and exits as 10.9's launchctl bsexec does: 0, or 1 for any other status, with a
+# line of its own (MEASURED 2026-12-24: a command's exit 7 came back as 1). JOIN_FAIL: the audit session
+# is not joined, so nothing runs.
 helper_setup() {
     HB="$BATS_TEST_TMPDIR/hbin"; mkdir -p "$HB"
     printf '#!/bin/bash\ncat "$PS_OUT"\n' > "$HB/ps"
     cat > "$HB/sudo" <<'EOF'
 #!/bin/bash
 echo "sudo $*" >> "$LOG"
-case "$*" in *"launchctl bsexec "*" launchctl managername") echo "$MANAGER" ;; esac
+if [ "$1 $2 $3" = "-E /usr/bin/perl -e" ]; then perl -c -e "$4" 2> "$LOG.perl" || { cat "$LOG.perl"; exit 255; }; fi
+[ -z "${JOIN_FAIL:-}" ] || [[ "$*" != *audit_session_port* ]] || { echo "guest-macosx-aqua: audit_session_port: Operation not permitted" >&2; exit 1; }
+case "$*" in *"launchctl bsexec "*" launchctl managername") echo "$MANAGER"; exit 0 ;; esac
+while [ $# -gt 0 ] && [ "$1" != -u ]; do shift; done
+shift 2
+"$@" || { echo "launchctl bsexec failed: Inappropriate ioctl for device" >&2; exit 1; }
 EOF
     chmod +x "$HB"/*
     export PS_OUT="$BATS_TEST_TMPDIR/ps" MANAGER=Aqua
@@ -122,13 +130,40 @@ LW=/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
 DOCK=/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
 FINDER=/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
 
-@test "guest-macosx-aqua runs a command in the user's loginwindow's bootstrap, as them, with its arguments" {
+# MEASURED 2026-12-24 on a 10.9.5 guest: bsexec alone, `launchctl asuser`, and a LaunchAgent loaded from
+# either all stayed in ssh's audit session (SessionGetInfo: no sessionHasGraphicAccess), where
+# java.awt.GraphicsEnvironment.isHeadless() is true, though launchctl managername said Aqua; joining
+# loginwindow's session gave attributes 0x2030, as a Terminal's have on a real 10.9.5 Mac.
+@test "guest-macosx-aqua joins the user's loginwindow's audit session, then its bootstrap, as root" {
     guest > /dev/null; helper_setup
     printf '48 0 %s\n103 501 %s\n' "$LW" "$LW" > "$PS_OUT"
     : > "$LOG"
-    run helper open -a 'Text Edit'
-    [ "$status" -eq 0 ] || { echo "$output"; false; }
-    grep -qxF "sudo -E launchctl bsexec 103 sudo -E -u vagrant open -a Text Edit" "$LOG" || { cat "$LOG"; false; }
+    run helper echo a 'b  c'
+    [ "$status" -eq 0 ] && [ "$output" = "a b  c" ] || { echo "$output"; false; }
+    grep -qxF "sudo -u vagrant mktemp /tmp/guest-macosx-aqua.XXXXXX" "$LOG" || { cat "$LOG"; false; }
+    log="$(sed 1d "$LOG")"
+    [[ "$log" == "sudo -E /usr/bin/perl -e "*audit_session_join*" 103 launchctl bsexec 103 sudo -E -u vagrant "* ]] || { echo "$log"; false; }
+}
+
+@test "guest-macosx-aqua exits as its command did, whatever launchctl bsexec makes of it" {
+    guest > /dev/null; helper_setup
+    printf '103 501 %s\n' "$LW" > "$PS_OUT"
+    for want in 0 1 7 77; do
+        run helper sh -c "exit $want"
+        [ "$status" -eq "$want" ] && [ -z "$output" ] || { echo "want $want: $status $output"; false; }
+    done
+    run helper sh -c 'kill -9 $$'
+    [ "$status" -eq 137 ] || { echo "killed: $status $output"; false; }
+}
+
+@test "guest-macosx-aqua fails, running nothing, when the audit session cannot be joined; so does --check" {
+    guest > /dev/null; helper_setup
+    printf '103 501 %s\n200 501 %s\n201 501 %s\n' "$LW" "$DOCK" "$FINDER" > "$PS_OUT"
+    JOIN_FAIL=1 run helper touch "$BATS_TEST_TMPDIR/ran"
+    [ "$status" -ne 0 ] && [[ "$output" == *audit_session_port* ]] || { echo "$status $output"; false; }
+    [ ! -e "$BATS_TEST_TMPDIR/ran" ]
+    JOIN_FAIL=1 run helper --check
+    [ "$status" -ne 0 ] || { echo "$output"; false; }
 }
 
 @test "guest-macosx-aqua --check: Aqua with Dock and Finder passes, a second Finder too; Background or no Dock does not" {

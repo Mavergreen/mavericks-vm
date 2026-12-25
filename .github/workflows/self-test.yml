@@ -180,6 +180,19 @@ jobs:
           /usr/local/bin/guest-macosx-aqua python tests/session-probe.py
           s=0; /usr/local/bin/guest-macosx-aqua sh -c 'exit 77' || s=$?
           [ "$s" -eq 77 ] || { echo "guest-macosx-aqua exited $s for a command that exited 77"; exit 1; }
+          # spec: README.md "A desktop session" -- a LaunchAgent gets its loader's session, so one loaded through the
+          #       helper, as a pkg installed through it loads its own, is a login agent with the login's keychain
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>' \
+            '<key>Label</key><string>mavericks-vm.session-probe</string><key>RunAtLoad</key><true/>' \
+            '<key>LimitLoadToSessionType</key><string>Aqua</string><key>StandardOutPath</key><string>/tmp/session-probe.out</string>' \
+            "<key>ProgramArguments</key><array><string>/usr/bin/python</string><string>$PWD/tests/session-probe.py</string></array>" \
+            '</dict></plist>' > /tmp/session-probe.plist
+          /usr/local/bin/guest-macosx-aqua launchctl load -S Aqua /tmp/session-probe.plist
+          i=0
+          until [ -s /tmp/session-probe.out ]; do
+            i=$((i + 1)); [ "$i" -lt 30 ] || { echo "the login agent did not run within 30s"; exit 1; }; sleep 1
+          done
+          grep "graphic access: yes" /tmp/session-probe.out || { echo "the login agent is outside the login's session: $(cat /tmp/session-probe.out)"; exit 1; }
           /usr/local/bin/guest-macosx-aqua open -a TextEdit
           i=0
           until ps -axo user=,comm= | grep -q "^$(id -un) .*/TextEdit$"; do

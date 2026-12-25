@@ -191,8 +191,19 @@ With `aqua-session: true`, the guest is logged in to a desktop before `run`:
 `/usr/local/bin/guest-macosx-aqua <command>` runs the command in that session, as the `ssh` user,
 in the current directory, with the environment `sudo -E` passes (it still resets `USER`, `LOGNAME`
 and its own `SUDO_*`), and exits as the command did. The command joins the login's security session
-too, so programs that ask for graphic access get it (Java's AWT is headless without it). `--check` prints the session's state. Name it by its path: 10.9 gives an
-`ssh` command a `PATH` without `/usr/local/bin`.
+too, so programs that ask for graphic access get it (Java's AWT is headless without it). `--check` prints
+the session's state. Name it by its path: 10.9 gives an `ssh` command a `PATH` without `/usr/local/bin`.
+
+A pkg that loads a LaunchAgent for the logged-in user must be installed through the helper too:
+
+```sh
+/usr/local/bin/guest-macosx-aqua sudo installer -pkg my.pkg -target /
+```
+
+10.9 gives an agent the security session of whatever loaded it, and a pkg's scripts that of whoever ran
+`installer`. So an agent loaded by plain `sudo installer` over `ssh` stays in `ssh`'s session.
+There it has no graphic access, and a keychain unlocked in the login is still locked for it
+(`errSecInteractionNotAllowed`, -25308).
 
 On 10.9, loginwindow logs in by itself only at boot, and only with the account's password in
 `/etc/kcpassword`. So the step gives the account a random password that the guest generates

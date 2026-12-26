@@ -198,6 +198,24 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     [ "$(sed -n 1,2p "$HOME/.ssh/config")" = "$(printf 'Host other\n  User me')" ] || { cat "$HOME/.ssh/config"; false; }
 }
 
+# spec: scripts/boot.sh -- markers that do not pair up are refused before QEMU starts, and the file is
+#       left byte for byte as it was
+@test "an unpaired marker in the ssh config is refused, naming the file, and the file is left alone" {
+    mkdir -p "$HOME/.ssh"
+    for body in '# >>> mavericks-vm\nHost mavericks\nHost mine\n  User me\n' \
+                'Host mine\n# <<< mavericks-vm\n  User me\n' \
+                '# >>> mavericks-vm\n# >>> mavericks-vm\n# <<< mavericks-vm\nHost mine\n'; do
+        printf "$body" > "$HOME/.ssh/config"
+        cp "$HOME/.ssh/config" "$BATS_TEST_TMPDIR/before"
+        : > "$STUB_LOG"
+        STUB_SSH_UP=1 run boot "$BOX"
+        [ "$status" -ne 0 ] || { echo "$output"; false; }
+        [[ "$output" == *"$HOME/.ssh/config holds a"*"without its partner"* ]] || { echo "$output"; false; }
+        cmp -s "$HOME/.ssh/config" "$BATS_TEST_TMPDIR/before" || { cat "$HOME/.ssh/config"; false; }
+        ! grep -qE '^(qemu-img create|qemu-system)' "$STUB_LOG" || { cat "$STUB_LOG"; false; }
+    done
+}
+
 # spec: shipyard QUEUE 413 -- MVM_SSH_CONFIG, for a developer's own machine: the block goes there, ssh is
 #       pointed there, and ~/.ssh/config is never touched
 @test "MVM_SSH_CONFIG puts the Host block in another file and leaves ~/.ssh/config alone" {

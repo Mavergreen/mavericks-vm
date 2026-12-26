@@ -1,0 +1,1 @@
+The guest now boots on the same virtual machine as the packer-plugin-macosx boxes, with an identity of its own, which shortens every boot.

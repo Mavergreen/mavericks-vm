@@ -1,0 +1,1 @@
+guest-macosx-aqua now works when called by a user who is neither root nor the logged-in user.

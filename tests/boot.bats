@@ -28,10 +28,36 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     argv_has 2
     argv_has "if=pflash,format=raw,unit=0,readonly=on,file=$BOX/OVMF_CODE.fd"
     argv_has "id=opencore,if=none,format=raw,snapshot=on,file=$BOX/opencore.img"
-    argv_has 'usb-storage,bus=usb.0,drive=opencore'
-    argv_has 'ich9-usb-ehci1,id=usb,bus=pcie.0,addr=0x1d.7,multifunction=on'
     argv_has 'ide-hd,bus=ide.0,drive=target'
-    argv_has 'e1000-82545em,netdev=net0'
+}
+
+# spec: packer-plugin-macosx docs/decisions/0035 -- the plugin's one machine shape (shipyard QUEUE 413):
+#       OpenCore's disk on virtio-blk in slot 0x10, booted first; one EHCI controller, with no UHCI
+#       companions, for a keyboard and a tablet; nothing else on USB
+@test "the machine is the plugin's: OpenCore on virtio-blk, booted first; one EHCI for a keyboard and a tablet" {
+    STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    argv_has 'virtio-blk-pci,drive=opencore,bootindex=0,bus=pcie.0,addr=0x10'
+    argv_has 'ich9-usb-ehci1,id=ehci,bus=pcie.0,addr=0x1d.0'
+    argv_has 'usb-kbd,bus=ehci.0'
+    argv_has 'usb-tablet,bus=ehci.0'
+    ! grep -qE 'uhci|usb-storage|usb-mouse|bus=usb\.0' "$STUB_QEMU_ARGV" || { cat "$STUB_QEMU_ARGV"; false; }
+}
+
+# spec: packer-plugin-macosx docs/decisions/0024 -- a fresh -uuid at every boot, which OpenCore makes the
+#       guest's system-id (without it, 26-28 s at "Waiting for DSMOS..."), and the NIC's address derived
+#       from it as the plugin derives it: 52:54:00 and the SHA-256's first three bytes
+@test "each boot has a UUID of its own, and a NIC address derived from it" {
+    STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    u1="$(grep -A1 -xF -- -uuid "$STUB_QEMU_ARGV" | sed -n 2p)"
+    [[ "$u1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "uuid: '$u1'"; false; }
+    h="$(printf '%s' "$u1" | sha256sum | cut -c1-64)"
+    [ "${h:0:4}" != 1234 ] || skip "this UUID's hash starts 1234; the next three bytes are used"
+    argv_has "e1000-82545em,netdev=net0,mac=52:54:00:${h:0:2}:${h:2:2}:${h:4:2}"
+    STUB_SSH_UP=1 run boot "$BOX"
+    u2="$(grep -A1 -xF -- -uuid "$STUB_QEMU_ARGV" | sed -n 2p)"
+    [ -n "$u2" ] && [ "$u1" != "$u2" ] || { echo "$u1 / $u2"; false; }
 }
 
 # spec: a scratch USB disk for tests that need a removable disk (Mavergreen/linuxfs's Erase): a
@@ -41,8 +67,7 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     MVM_USB_DISK_MB=640 MVM_RUN_BOOT=true STUB_SSH_UP=1 run boot "$BOX"
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     argv_has "id=scratchusb,if=none,format=raw,file=$MVM_DATA_DIR/scratch-usb.img"
-    argv_has 'usb-storage,bus=usb.0,drive=scratchusb,serial=MVM-SCRATCH-USB'
-    argv_has 'usb-storage,bus=usb.0,drive=opencore'
+    argv_has 'usb-storage,bus=ehci.0,drive=scratchusb,serial=MVM-SCRATCH-USB'
     [ "$(wc -c < "$MVM_DATA_DIR/scratch-usb.img")" -eq $((640 * 1024 * 1024)) ]
     # sparse, where this filesystem has holes at all (HFS+ does not: a probe file tells)
     truncate -s 64M "$BATS_TEST_TMPDIR/probe"
@@ -155,6 +180,32 @@ argv_has() { grep -qxF -- "$1" "$STUB_QEMU_ARGV"; }
     grep -q '^Host mavericks$' "$HOME/.ssh/config"
     grep -q 'User vagrant' "$HOME/.ssh/config"
     grep -q "IdentityFile $MVM_DATA_DIR/" "$HOME/.ssh/config"
+}
+
+# spec: shipyard QUEUE 413 -- a boot replaces the block an earlier boot wrote, between its markers, and
+#       keeps the rest of the file; it writes through a link rather than replacing it
+@test "the Host block is written once, however many boots, and the rest of the file is kept" {
+    mkdir -p "$HOME/.ssh" "$HOME/dotfiles"
+    printf 'Host other\n  User me\n' > "$HOME/dotfiles/ssh-config"
+    ln -s "$HOME/dotfiles/ssh-config" "$HOME/.ssh/config"
+    for port in 2222 2223 2224; do
+        MVM_SSH_PORT=$port STUB_SSH_UP=1 run boot "$BOX"
+        [ "$status" -eq 0 ] || { echo "$output"; false; }
+    done
+    [ -L "$HOME/.ssh/config" ] || { echo "the link was replaced"; false; }
+    [ "$(grep -c '^Host mavericks$' "$HOME/.ssh/config")" -eq 1 ] || { cat "$HOME/.ssh/config"; false; }
+    grep -qx '  Port 2224' "$HOME/.ssh/config" && ! grep -qE '^  Port 222[23]$' "$HOME/.ssh/config" || { cat "$HOME/.ssh/config"; false; }
+    [ "$(sed -n 1,2p "$HOME/.ssh/config")" = "$(printf 'Host other\n  User me')" ] || { cat "$HOME/.ssh/config"; false; }
+}
+
+# spec: shipyard QUEUE 413 -- MVM_SSH_CONFIG, for a developer's own machine: the block goes there, ssh is
+#       pointed there, and ~/.ssh/config is never touched
+@test "MVM_SSH_CONFIG puts the Host block in another file and leaves ~/.ssh/config alone" {
+    MVM_SSH_CONFIG="$BATS_TEST_TMPDIR/mvm-ssh/config" STUB_SSH_UP=1 run boot "$BOX"
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
+    grep -q '^Host mavericks$' "$BATS_TEST_TMPDIR/mvm-ssh/config"
+    [ ! -e "$HOME/.ssh/config" ] || { cat "$HOME/.ssh/config"; false; }
+    grep -qxF "ssh -F $BATS_TEST_TMPDIR/mvm-ssh/config mavericks true" "$STUB_LOG"
 }
 
 @test "the SSH wait names the config it wrote: ssh reads the passwd home, not \$HOME" {

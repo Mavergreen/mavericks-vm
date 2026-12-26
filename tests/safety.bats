@@ -103,6 +103,14 @@ X
     [[ "$rest" != *"$MVM_IMAGE_KEY"* ]] || false
 }
 
+# spec: shipyard QUEUE 413 -- every script here is a program with a #! line, so each is executable,
+#       and a developer can run one by its path; callers still name the interpreter
+@test "every scripts/*.sh is executable, and tracked so" {
+    cd "$REPO"
+    bad="$(git ls-files -s 'scripts/*.sh' | awk '$1 != "100755" && $4 !~ /^scripts\/vendor\// { print $4 }')"
+    [ -z "$bad" ] || { echo "not 100755: $bad"; false; }
+}
+
 @test "no script turns on xtrace" {
     run grep -lE 'set -[a-z]*x|xtrace' "$REPO"/scripts/*.sh
     [ "$status" -ne 0 ] || { echo "xtrace in: $output"; false; }

@@ -39,7 +39,7 @@ if ! [[ "$layer_id" =~ ^[0-9a-f]{32}$ ]]; then
   exit 1
 fi
 
-ssh -F "$HOME/.ssh/config" mavericks 'sudo shutdown -h now' > /dev/null 2>&1 || true
+ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" mavericks 'sudo shutdown -h now' > /dev/null 2>&1 || true
 # spec: tests/snapshot.bats -- a disk copied while the guest still runs is not a guest anyone can boot
 waited=0; limit="${MVM_SHUTDOWN_TIMEOUT:-180}"
 while kill -0 "$pid" 2>/dev/null; do

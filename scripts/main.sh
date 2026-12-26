@@ -84,7 +84,7 @@ step host-facts.sh
 #       console, debug-on-error or not, bounded at 60 s each; one that never answered is asked nothing
 # shellcheck disable=SC2317,SC2329  # guest_logs runs from finish, the EXIT trap's
 guest_logs() {
-  local d="$MVM_LOG_DIR/guest" via=(timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes mavericks)
+  local d="$MVM_LOG_DIR/guest" via=(timeout 60 ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" -o ConnectTimeout=5 -o BatchMode=yes mavericks)
   mkdir -p "$d/crash"
   "${via[@]}" 'tail -n 5000 /var/log/system.log' > "$d/system.log" 2>/dev/null || true
   "${via[@]}" 'tail -n 5000 /var/log/install.log' > "$d/install.log" 2>/dev/null || true
@@ -117,7 +117,7 @@ finish() {
   status=$1
   if [ "$status" -ne 0 ] && [ "${MVM_DEBUG_ON_ERROR:-false}" = true ]; then
     echo "::group::mavericks-vm: the guest's system.log and serial console"
-    if [ "$booted" = true ]; then ssh -F "$HOME/.ssh/config" mavericks 'tail -n 100 /var/log/system.log' 2>&1 || true; fi
+    if [ "$booted" = true ]; then ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" mavericks 'tail -n 100 /var/log/system.log' 2>&1 || true; fi
     tail -n 40 "$data/serial.log" 2>/dev/null || true
     echo "::endgroup::"
   fi
@@ -278,7 +278,7 @@ step guest-watch.sh start "${MVM_WATCH_PROCESSES:-true}"
 step shell-wrapper.sh --install || die "installing the custom shell"
 if [ "${MVM_SYNC_TIME:-false}" = true ]; then
   # platform: 10.9's date sets the clock from MMDDhhmmYYYY.SS, and the guest has no other source
-  ssh -F "$HOME/.ssh/config" mavericks "sudo date -u $(date -u +%m%d%H%M%Y.%S)" > /dev/null || die "setting the guest's clock"
+  ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" mavericks "sudo date -u $(date -u +%m%d%H%M%Y.%S)" > /dev/null || die "setting the guest's clock"
 fi
 step sync.sh in || die "copying the workspace into the guest"
 

@@ -16,7 +16,7 @@ ws="${GITHUB_WORKSPACE:?run.sh: GITHUB_WORKSPACE is unset}"
 # spec: tests/subshell_check.bats -- a custom-shell step's script is checked here, as main.sh checks
 #       prepare and run before the boot
 bash "$(dirname "$0")/subshell-check.sh" step < "$1" || exit 1
-cfg="$HOME/.ssh/config"
+cfg="${MVM_SSH_CONFIG:-$HOME/.ssh/config}"
 # spec: tests/run.bats -- a script that never reached the guest says so, with ssh's status
 f="$(ssh -F "$cfg" -n mavericks 'mktemp /tmp/mavericks-vm-run.XXXXXX')" || { rc=$?; echo "run.sh: the guest made no file for the script: ssh exited $rc" >&2; exit 1; }
 {

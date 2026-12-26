@@ -39,6 +39,18 @@ if ! chain="$(qemu-img info --backing-chain "$box/box_0.img" 2>&1)"; then
   exit 1
 fi
 
+# spec: tests/boot.bats -- the block is found by its two marker lines, so the file must hold them
+#       in pairs: an opening line with no closing one would make the rewrite below drop everything after
+#       it, and that file may be someone's own ~/.ssh/config. Refused here, before QEMU starts.
+cfg="${MVM_SSH_CONFIG:-$HOME/.ssh/config}"
+if [ -f "$cfg" ] && ! awk '/^# >>> mavericks-vm$/ { if (open) bad = 1; open = 1 }
+                         /^# <<< mavericks-vm$/ { if (!open) bad = 1; open = 0 }
+                         END { exit bad || open }' "$cfg"; then
+  err "$cfg holds a \"# >>> mavericks-vm\" or \"# <<< mavericks-vm\" line without its partner, so the block cannot be replaced without losing what follows it: fix the file, or point MVM_SSH_CONFIG at another"
+  exit 1
+fi
+if [ "$cfg" = "$HOME/.ssh/config" ]; then mkdir -p "$HOME/.ssh"; chmod 0700 "$HOME/.ssh"; else mkdir -p "$(dirname "$cfg")"; fi
+
 overlay="$data/overlay.qcow2"
 qemu-img create -f qcow2 -F qcow2 -b "$box/box_0.img" "$overlay" > /dev/null
 
@@ -105,8 +117,6 @@ install -m 0600 "$root/scripts/vagrant-insecure.key" "$data/ssh-key"
 #       block between its marker lines, which an earlier boot wrote, and leaves the rest of the file
 #       as it was, rewriting it in place so a link or the file's mode survives. MVM_SSH_CONFIG names
 #       another file instead, so a developer's own ~/.ssh/config need not be touched at all.
-cfg="${MVM_SSH_CONFIG:-$HOME/.ssh/config}"
-if [ "$cfg" = "$HOME/.ssh/config" ]; then mkdir -p "$HOME/.ssh"; chmod 0700 "$HOME/.ssh"; else mkdir -p "$(dirname "$cfg")"; fi
 kept=""
 [ ! -f "$cfg" ] || kept="$(awk '/^# >>> mavericks-vm$/ { skip = 1 } !skip { print } /^# <<< mavericks-vm$/ { skip = 0 }' "$cfg")"
 {

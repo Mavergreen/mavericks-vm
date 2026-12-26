@@ -156,6 +156,28 @@ FINDER=/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
     [ "$status" -eq 137 ] || { echo "killed: $status $output"; false; }
 }
 
+# spec: shipyard QUEUE 407 -- a caller who is neither root nor the user (vagrant calling for runneradmin):
+#       the status file is the user's and 0600, in sticky /tmp, so the caller can neither read nor remove
+#       it except through sudo. Modelled here: the file is mode 000 except while a sudo runs.
+@test "guest-macosx-aqua exits as its command did, and leaves no status file, when its caller is neither root nor the user" {
+    [ "$(id -u)" -ne 0 ] || skip "as root, mode 000 does not stop a read"
+    guest runneradmin > /dev/null; helper_setup
+    sed -i.orig 's|^echo "sudo \$\*" >> "\$LOG"$|&\nfor g in /tmp/guest-macosx-aqua.*; do [ -O "$g" ] \&\& chmod 600 "$g"; done\ntrap '"'"'for g in /tmp/guest-macosx-aqua.*; do [ -O "$g" ] \&\& chmod 000 "$g"; done'"'"' EXIT|' "$HB/sudo"
+    grep -q 'chmod 000' "$HB/sudo" || { cat "$HB/sudo"; false; }
+    printf '104 502 %s\n' "$LW" > "$PS_OUT"
+    for want in 0 7; do
+        : > "$LOG"
+        run helper sh -c "exit $want"
+        [ "$status" -eq "$want" ] && [ -z "$output" ] || { echo "want $want: $status $output"; cat "$LOG"; false; }
+        made="$(sed -n 's|^sudo -u runneradmin mktemp .*|&|p' "$LOG")"
+        [ -n "$made" ] || { cat "$LOG"; false; }
+        grep -qE '^sudo -u runneradmin cat /tmp/guest-macosx-aqua\.' "$LOG" || { cat "$LOG"; false; }
+        grep -qE '^sudo -u runneradmin rm -f /tmp/guest-macosx-aqua\.' "$LOG" || { cat "$LOG"; false; }
+        f="$(sed -n 's|^sudo -u runneradmin cat ||p' "$LOG")"
+        [ ! -e "$f" ] || { ls -l "$f"; rm -f "$f"; false; }
+    done
+}
+
 @test "guest-macosx-aqua fails, running nothing, when the audit session cannot be joined; so does --check" {
     guest > /dev/null; helper_setup
     printf '103 501 %s\n200 501 %s\n201 501 %s\n' "$LW" "$DOCK" "$FINDER" > "$PS_OUT"

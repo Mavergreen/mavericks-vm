@@ -93,12 +93,14 @@ fi
 [ -n "$lw" ] || { echo "guest-macosx-aqua: @USER@ has no Aqua session (no loginwindow of theirs)" >&2; exit 1; }
 # platform: 10.9's launchctl bsexec exits 1 for any status but 0, so the command's own comes back in a
 #           file, made by @USER@, who writes it, since root may call this
+# spec: shipyard QUEUE 407 -- the file is @USER@'s and 0600, and /tmp is sticky, so it is read and
+#       removed as @USER@ too: a caller who is neither root nor @USER@ (vagrant) could do neither
 f="$(sudo -u @USER@ mktemp /tmp/guest-macosx-aqua.XXXXXX)" || exit 1
-trap 'rm -f "$f"' EXIT
+trap 'sudo -u @USER@ rm -f "$f"' EXIT
 trap 'exit 1' HUP INT TERM
 s=0
 in_session sudo -E -u @USER@ /bin/sh -c 'f=$1; shift; "$@"; echo $? > "$f"' guest-macosx-aqua "$f" "$@" || s=$?
-said="$(cat "$f")"
+said="$(sudo -u @USER@ cat "$f")"
 [ -z "$said" ] || exit "$said"
 [ "$s" -ne 0 ] || s=1
 echo "guest-macosx-aqua: the command did not report its exit status" >&2

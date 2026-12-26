@@ -11,7 +11,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 w=/tmp/mavericks-vm-watch
-g() { ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes mavericks "$@"; }
+g() { ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" -o ConnectTimeout=5 -o BatchMode=yes mavericks "$@"; }
 
 case "${1:-}" in
   start)
@@ -29,11 +29,11 @@ case "${1:-}" in
   collect)
     d="${2:?usage: guest-watch.sh collect <dir>}"
     mkdir -p "$d"
-    timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
+    timeout 60 ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
       'date -u; sysctl -n vm.loadavg; ps -axo pid,ppid,stat,flags,etime,time,%cpu,command' > "$d/ps-at-failure.txt" 2>/dev/null || true
-    timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
+    timeout 60 ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
       "sudo -n /usr/sbin/spindump -notarget 5 20 -file $w/spindump-at-failure.txt > /dev/null 2>&1" || true
-    timeout 60 ssh -F "$HOME/.ssh/config" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
+    timeout 60 ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" -o ConnectTimeout=5 -o BatchMode=yes -n mavericks \
       "cd $w 2>/dev/null && tar cf - ps.* spindump*.txt loop.log 2>/dev/null" | tar xf - -C "$d" 2>/dev/null || true
     exit 0 ;;
   *) echo "usage: guest-watch.sh start | collect <dir>" >&2; exit 2 ;;

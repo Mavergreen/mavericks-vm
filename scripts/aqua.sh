@@ -20,7 +20,7 @@ err() {  # $1 = what went wrong; a workflow command is one line, so % CR LF are 
 unforeseen() { local rc=$?; [ "$rc" -eq 0 ] || [ "$named" = true ] || echo "::error title=mavericks-vm::$step failed"; }
 trap unforeseen EXIT
 here="$(cd "$(dirname "$0")" && pwd)"
-g() { ssh -F "$HOME/.ssh/config" mavericks "$@"; }
+g() { ssh -F "${MVM_SSH_CONFIG:-$HOME/.ssh/config}" mavericks "$@"; }
 every="${MVM_SSH_INTERVAL:-5}"
 
 user="$(g -n 'id -un')"

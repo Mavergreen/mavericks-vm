@@ -92,7 +92,11 @@ Plus more:
 | `usb-disk-mb` | | Attach a blank scratch USB disk of this many MiB (1 to 16384) to the guest, for tests that need a removable disk. It is a throwaway sparse file on the runner (never a host device), shown to the guest as USB mass storage with serial `MVM-SCRATCH-USB` beside OpenCore's, and deleted when the step ends |
 | `aqua-session` | `false` | Log the guest in to a desktop before `run`, for tests that need an Aqua session (see below) |
 
-After the step, `ssh mavericks` reaches the guest from later steps.
+After the step, `ssh mavericks` reaches the guest from later steps. Each boot writes one `Host mavericks`
+block in `~/.ssh/config`, between `# >>> mavericks-vm` and `# <<< mavericks-vm`, replacing the one an earlier
+boot wrote and leaving the rest of the file alone. Running the scripts on your own machine, set
+`MVM_SSH_CONFIG` to another file to keep the block out of yours, and reach the guest with
+`ssh -F "$MVM_SSH_CONFIG" mavericks`.
 
 ## The guest's shell
 

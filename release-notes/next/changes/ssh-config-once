@@ -1,0 +1,1 @@
+Each boot now replaces its ssh entry instead of adding another, and MVM_SSH_CONFIG can keep that entry out of your own ssh configuration.

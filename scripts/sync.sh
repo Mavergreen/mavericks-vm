@@ -9,7 +9,7 @@ set -euo pipefail
 case "${1:-}" in in|out) ;; *) echo "usage: sync.sh in|out" >&2; exit 2 ;; esac
 mode="$1"
 ws="${GITHUB_WORKSPACE:?sync.sh: GITHUB_WORKSPACE is unset}"
-cfg="$HOME/.ssh/config"
+cfg="${MVM_SSH_CONFIG:-$HOME/.ssh/config}"
 # spec: tests/run.bats "a failing guest command or copy is named, with its status" -- set -e alone
 #       ended the step on a bare exit (vintagefs 49196434160, prospero 49225771745)
 trap 'rc=$?; echo "sync.sh $mode: ${BASH_COMMAND%% *} (line $LINENO) exited $rc" >&2' ERR
